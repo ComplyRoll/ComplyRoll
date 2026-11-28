@@ -1393,6 +1393,9 @@ class RecordFailedImportsTests(unittest.TestCase):
             "historical-response-gaps",
             # Cut from a store by `cases response-gaps`; `test_plan_lapse_history` reproduces it.
             "historical-planned-response",
+            # Cut from a store by `cases response-gaps --reporting`;
+            # `test_reporting_lapse_history` reproduces it.
+            "historical-reporting-lapse",
         }
         self.assertEqual(reports - system_goldens, {*runs, *compiled})
         for name, argv in runs.items():
@@ -8023,7 +8026,7 @@ class StoredValueRefusalCommandTests(PersistedStoreTestCase):
                 self.assertEqual(code, 1, err[:500])
                 self.assertIn(
                     "error: store_unavailable: database schema -1 is outside supported "
-                    "schemas 1 to 8",
+                    "schemas 1 to 9",
                     err,
                 )
                 self.assert_bounded(out, err)
@@ -8035,7 +8038,7 @@ class StoredValueRefusalCommandTests(PersistedStoreTestCase):
         self.assertEqual(code, 1, err[:500])
         self.assertIn(
             "schema_version_unsupported: database is marked schema -1; this build opens "
-            "schemas 1 to 8",
+            "schemas 1 to 9",
             out + err,
         )
         self.assert_bounded(out, err)

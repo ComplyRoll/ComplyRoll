@@ -1246,8 +1246,12 @@ That run is `tests/golden/vdt-reporting-lapsed.{json,md}`, and it exits 0: neith
 an exit code. A run given no log publishes no block and measures nothing. A clock measures the
 operator's declared delivery only: not the report's content, who received it, or when the line
 was added to the log. Only an open lapsed cycle raises the warning; a cycle that lapsed and was
-then delivered is published in the block and the Markdown table and raises none. No lapse is
-recorded as a case yet.
+then delivered is published in the block and the Markdown table and raises none. No report
+records a lapse. In a store, `cases response-gaps --reporting FILE` does: with
+`tests/fixtures/reporting-recorded.json` it records two lapsed cycles, one per rule, as system
+observations, the next `cases correlate` opens their cases, and a report from that store given the
+log marks each window recorded with its tracking id. That run is
+`tests/golden/historical-reporting-lapse.{json,md}` (ADR 0020, section of 2026-11-28).
 
 ## Verifying the log
 
@@ -1269,8 +1273,9 @@ and change gap streams as `changegap_incomplete`, `changegap_overfull`,
 `changegap_stream_mismatch`, `changegap_identity_breach`, and `changegap_schema_unmarked` (below
 schema 6); a change gap is also held to the recorded change its head names. Response gap streams
 are audited as `responsegap_incomplete`, `responsegap_overfull`, `responsegap_stream_mismatch`,
-`responsegap_identity_breach`, and `responsegap_schema_unmarked` (below schema 7, or below
-schema 8 for a `response_gap.plan_lapsed` head). A healthy store prints one line:
+`responsegap_identity_breach`, and `responsegap_schema_unmarked` (below schema 7, below schema 8
+for a `response_gap.plan_lapsed` head, or below schema 9 for a `response_gap.reporting_lapsed`
+head). A healthy store prints one line:
 
 ```text
 ok: 36 event(s) verified

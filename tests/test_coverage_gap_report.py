@@ -755,6 +755,7 @@ class GoldenRegistryTests(unittest.TestCase):
                 "vdt-change-gaps",
                 "historical-response-gaps",
                 "historical-planned-response",
+                "historical-reporting-lapse",
             },
             {*runs, *compiled},
         )

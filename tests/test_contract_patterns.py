@@ -58,6 +58,7 @@ from complyroll.events import (
     FAILURE_STREAM_SCHEMA_VERSION,
     HELD_FAILURE_SCHEMA_VERSION,
     RESPONSE_GAP_PLAN_SCHEMA_VERSION,
+    RESPONSE_GAP_REPORTING_SCHEMA_VERSION,
     RESPONSE_GAP_STREAM_SCHEMA_VERSION,
     EventContractError,
     EventRepository,
@@ -112,6 +113,7 @@ ANCHORED_FIELDS: dict[str, tuple[str, ...]] = {
         "/windowClosedAt",
     ),
     "response_gap.plan_lapsed": ("/caseTrackingId", "/estimatedAt"),
+    "response_gap.reporting_lapsed": ("/dueAt", "/anchorAt", "/logSha256"),
 }
 
 #: A value the field holds when the good payload leaves it null.
@@ -137,6 +139,10 @@ STREAMS: dict[str, tuple[str, int]] = {
     "change.gap_recorded": (f"changegap/{DIGEST}", CHANGE_GAP_STREAM_SCHEMA_VERSION),
     "response_gap.recorded": (f"response-gap/{DIGEST}", RESPONSE_GAP_STREAM_SCHEMA_VERSION),
     "response_gap.plan_lapsed": (f"response-gap/{DIGEST}", RESPONSE_GAP_PLAN_SCHEMA_VERSION),
+    "response_gap.reporting_lapsed": (
+        f"response-gap/{DIGEST}",
+        RESPONSE_GAP_REPORTING_SCHEMA_VERSION,
+    ),
 }
 
 #: The twelve fields `store verify` passed with a final newline before this change, each left in

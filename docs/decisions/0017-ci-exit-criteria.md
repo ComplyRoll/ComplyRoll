@@ -521,3 +521,9 @@ ADR 0019's section of 2026-11-27 adds a third response gap, the lapsed planned r
 by `cases response-gaps` as before, so exit 3 now means a system-generated record of any of six
 kinds; no place it comes from is added, and the WARNING `planned_reduction_lapsed` never changes an
 exit code (I3).
+
+## Amendment 2026-11-28: exit 3 covers seven kinds
+
+ADR 0020's section of 2026-11-28 adds a fourth response gap, the lapsed reporting cycle, recorded
+by `cases response-gaps --reporting FILE`, so exit 3 now means a system-generated record of any of
+seven kinds; no place it comes from is added, and `report --db` still answers 0 or 1.

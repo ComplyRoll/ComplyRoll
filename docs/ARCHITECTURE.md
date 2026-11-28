@@ -176,12 +176,17 @@ Reporting clocks (ADR 0020) are a pure derivation too, and read no observation.
 the two rules from its declared start through its deliveries to as-of, with no I/O. It follows
 the same rule as coverage's walk, without calling it: each cycle anchors on the delivery that
 closed the one before, never on the missed due date. The record compiler derives it once, after
-the change projection, so all three projections and both entry paths publish the same block. Due
+the change projection, so all three projections publish the same block, and both entry paths do
+too unless the store holds a recorded reporting lapse, when the store path adds each window's
+`recorded` and `trackingId` (below). Due
 dates come from `SelectedPolicy.reporting_deadline`, month clocks run in the policy profile's
 calendar zone. The common policy selection reads and validates both rule entries on every run,
 as it did before; only a run given a log requires them and looks up their deadlines. Only an
 open lapsed cycle raises the warning; a cycle that lapsed and was then delivered is published in
-the block and the Markdown table and raises none. No lapse is recorded.
+the block and the Markdown table and raises none. No report records a lapse. In a store, `cases
+response-gaps --reporting FILE` records each lapsed window as a `VDR-CSO-FAV` system observation,
+built by `reports/response_gaps.py` from the same derivation (ADR 0020, section of 2026-11-28),
+and a report from that store given a log maps each window to the record that carries it.
 
 Shipped projections:
 
@@ -280,7 +285,7 @@ response gap stream. The first `cases response-gaps` append that records one (`r
 inserts migration record 7 ("response gap streams, ADR 0019"), and every lower record the store
 lacks, and sets `user_version` to 7 inside its own transaction. A store that never records a
 response gap stays at its version, and response gap awareness follows a response gap stream, not
-the marker. A build at `09193ab` opens versions 1 to 7; this one opens 1 to 8, below. 0.5.0a0
+the marker. A build at `09193ab` opens versions 1 to 7; this one opens 1 to 9, below. 0.5.0a0
 refuses a version 7 store at open with `database schema 7 is newer than supported schema 6`, and
 its `store verify` reports `schema_version_unsupported` ("database is marked schema 7; this build
 opens schemas 1 to 6").
@@ -290,9 +295,18 @@ store that holds a `response_gap.plan_lapsed` head. The append that writes one
 (`requires_schema=8`, chosen by the head type, as a hold's is) inserts migration record 8
 ("planned response gap heads, ADR 0019"), and every lower record the store lacks, and sets
 `user_version` to 8 inside its own transaction. A store that records only the two earlier response
-gap kinds stays at 7. This build opens versions 1 to 8 (`SUPPORTED_SCHEMA_VERSION`). A build at
-`09193ab` refuses a version 8 store at open with `database schema 8 is newer than supported schema
-7`, and 0.5.0a0 with `database schema 8 is newer than supported schema 6`.
+gap kinds stays at 7. A build at `ccc3c6e` opens versions 1 to 8. A build at `09193ab` refuses a
+version 8 store at open with `database schema 8 is newer than supported schema 7`, and 0.5.0a0
+with `database schema 8 is newer than supported schema 6`.
+
+Schema version 9 (ADR 0020, section of 2026-11-28) changes no schema object either. It marks a
+store that holds a `response_gap.reporting_lapsed` head. The append that writes one
+(`requires_schema=9`, chosen by the head type) inserts migration record 9 ("reporting lapse heads,
+ADR 0020"), and every lower record the store lacks, and sets `user_version` to 9 inside its own
+transaction. A store that records only the three earlier response gap kinds stays at its version.
+This build opens versions 1 to 9 (`SUPPORTED_SCHEMA_VERSION`). A build at `ccc3c6e` refuses a
+version 9 store at open with `database schema 9 is newer than supported schema 8`, and 0.5.0a0
+with `database schema 9 is newer than supported schema 6`.
 
 Projection checkpoints are mutable compare-and-swap cursors over the global sequence. Projection
 rows remain disposable and must be rebuildable from sequence zero. Concrete projection handlers
@@ -316,7 +330,9 @@ together and never extended. ADR 0019 adds `response_gap.recorded` v1 and a seve
 `response_gap.recorded` head and the one `observation.recorded` carrying a remediation recurrence
 or a lapsed attestation, written together and never extended. Its section of 2026-11-27 adds
 `response_gap.plan_lapsed` v1, a second head type on the same stream kind, which opens the stream
-of a lapsed planned response. Candidates for later slices: `validation.completed`,
+of a lapsed planned response, and ADR 0020's section of 2026-11-28 adds
+`response_gap.reporting_lapsed` v1, a third, which opens the stream of a lapsed reporting cycle.
+Candidates for later slices: `validation.completed`,
 `evidence.attached`. `case.action_planned` and `case.action_completed` were candidates until ADR
 0019's section of 2026-11-27 read a response action from the evaluation's planned and completed
 reductions instead.

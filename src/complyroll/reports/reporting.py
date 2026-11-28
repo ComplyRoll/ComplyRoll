@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import Enum
@@ -125,7 +126,16 @@ class ReportingClock:
     def due_at(self) -> datetime | None:
         return None if self.deadline is None else self.deadline.due_at
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(
+        self, *, gap_records: Mapping[ReportingWindow, str | None] | None = None
+    ) -> dict[str, Any]:
+        """Return the clock; with `gap_records`, each window also says whether it is recorded."""
+        windows = [item.to_dict() for item in self.windows]
+        if gap_records is not None:
+            for value, window in zip(windows, self.windows, strict=True):
+                tracking_id = gap_records[window]
+                value["recorded"] = tracking_id is not None
+                value["trackingId"] = tracking_id
         return {
             "ruleId": self.rule_id,
             "force": self.force.value,
@@ -135,7 +145,7 @@ class ReportingClock:
             "anchorAt": _instant_text(self.anchor_at),
             "dueAt": _instant_text(self.due_at),
             "reference": self.reference,
-            "windows": [item.to_dict() for item in self.windows],
+            "windows": windows,
             "later": [_delivery_dict(item) for item in self.later],
         }
 
@@ -155,13 +165,27 @@ class ReportingResult:
         if tuple(clock.rule_id for clock in self.clocks) != REPORTING_RULE_IDS:
             raise ValueError("a reporting result carries one clock per reporting rule, in order")
 
-    def to_dict(self) -> dict[str, Any]:
-        """Return the `x-complyroll.reporting` block; keys are sorted when the JSON is written."""
+    @property
+    def windows(self) -> tuple[ReportingWindow, ...]:
+        """Every lapsed window of the result, by rule and then by due instant."""
+        return tuple(window for clock in self.clocks for window in clock.windows)
+
+    def to_dict(
+        self, *, gap_records: Mapping[ReportingWindow, str | None] | None = None
+    ) -> dict[str, Any]:
+        """Return the `x-complyroll.reporting` block; keys are sorted when the JSON is written.
+
+        `gap_records` makes the block reporting-gap aware (ADR 0020, section of 2026-11-28): each
+        window also says whether it is a record of the run and names that record's tracking id,
+        or None when there is none. Without it the windows carry neither key, as before.
+        """
+        if gap_records is not None and set(gap_records) != set(self.windows):
+            raise ValueError("gap_records must name every window of the result and no other")
         log = self.log
         return {
             "log": {"name": log.name, "sha256": log.sha256, "sizeBytes": log.size_bytes},
             "asOf": _instant_text(self.as_of),
-            "clocks": [clock.to_dict() for clock in self.clocks],
+            "clocks": [clock.to_dict(gap_records=gap_records) for clock in self.clocks],
         }
 
 

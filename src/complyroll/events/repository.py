@@ -48,8 +48,10 @@ from complyroll.models import (
     SourceSeverity,
 )
 from complyroll.policy import (
+    REPORTING_RULE_IDS,
     CertificationClass,
     CertificationProfile,
+    PolicyRuleNotFoundError,
     RuleForce,
     load_bundled_rule_source_snapshot,
     select_policy,
@@ -74,11 +76,14 @@ from .contracts import (
     FAILURE_STREAM_PREFIX,
     FAILURE_STREAM_SCHEMA_VERSION,
     HELD_FAILURE_SCHEMA_VERSION,
+    REPORTING_ANCHOR_VALUES,
     RESPONSE_GAP_ATTESTATION_RULE,
     RESPONSE_GAP_HEAD_TYPES,
     RESPONSE_GAP_PLAN_LAPSED,
     RESPONSE_GAP_PLAN_SCHEMA_VERSION,
     RESPONSE_GAP_RECORDED,
+    RESPONSE_GAP_REPORTING_LAPSED,
+    RESPONSE_GAP_REPORTING_SCHEMA_VERSION,
     RESPONSE_GAP_STREAM_PREFIX,
     RESPONSE_GAP_STREAM_SCHEMA_VERSION,
     TRACKING_ID_PATTERN,
@@ -368,6 +373,29 @@ PLAN_LAPSE_METADATA_KEYS: Final[tuple[str, ...]] = (
     "plan.estimatedAt",
     "plan.targetRating",
 )
+REPORTING_LAPSE_SOURCE_TYPE: Final = "complyroll.reporting-cycle"
+REPORTING_LAPSE_PARSER_NAME: Final = "complyroll.reporting-cycle"
+REPORTING_LAPSE_PARSER_VERSION: Final = "1"
+REPORTING_LAPSE_RECORD_ID: Final = "reporting-lapse"
+REPORTING_LAPSE_RESOURCE_TYPE: Final = "logical"
+REPORTING_LAPSE_RESOURCE_PREFIX: Final = "reporting/"
+REPORTING_LAPSE_TITLE: Final = (
+    "{rule} reporting cycle from {anchor_at} fell due {due_at} with no delivery declared by then "
+    f"({DETECTION_FAILURE_RULE})"
+)
+REPORTING_LAPSE_DESCRIPTION: Final = (
+    "The declared reporting log listed no delivery inside this cycle; this records a missed "
+    "reporting cycle as the operator's log states it, a failure of the response process, not a "
+    "weakness in a resource."
+)
+REPORTING_LAPSE_METADATA_KEYS: Final[tuple[str, ...]] = (
+    "reporting.anchor",
+    "reporting.anchorAt",
+    "reporting.dueAt",
+    "reporting.force",
+    "reporting.logSha256",
+    "reporting.rule",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -440,6 +468,30 @@ _RESPONSE_GAP_KINDS: Final[dict[str, _ResponseGapKind]] = {
             ("targetRating", "plan.targetRating"),
         ),
     ),
+    REPORTING_LAPSE_SOURCE_TYPE: _ResponseGapKind(
+        kind="reporting",
+        head_type=RESPONSE_GAP_REPORTING_LAPSED,
+        source_type=REPORTING_LAPSE_SOURCE_TYPE,
+        parser_name=REPORTING_LAPSE_PARSER_NAME,
+        parser_version=REPORTING_LAPSE_PARSER_VERSION,
+        record_id=REPORTING_LAPSE_RECORD_ID,
+        description=REPORTING_LAPSE_DESCRIPTION,
+        metadata_keys=REPORTING_LAPSE_METADATA_KEYS,
+        record_pairs=(
+            ("rule", "reporting.rule"),
+            ("contextKey", "context_key"),
+            ("dueAt", "reporting.dueAt"),
+            ("anchor", "reporting.anchor"),
+            ("anchorAt", "reporting.anchorAt"),
+            ("logSha256", "reporting.logSha256"),
+        ),
+    ),
+}
+
+#: The store schema each head beyond `response_gap.recorded` marks; that head marks 7.
+_RESPONSE_GAP_HEAD_SCHEMAS: Final[dict[str, int]] = {
+    RESPONSE_GAP_PLAN_LAPSED: RESPONSE_GAP_PLAN_SCHEMA_VERSION,
+    RESPONSE_GAP_REPORTING_LAPSED: RESPONSE_GAP_REPORTING_SCHEMA_VERSION,
 }
 
 #: The head field a plan lapse holds as an integer, where its record holds the text.
@@ -448,7 +500,13 @@ _PLAN_TARGET_FIELD: Final = "targetRating"
 #: Why a record of any other kind names no response gap stream, at append and in the audit.
 _NOT_A_RESPONSE_GAP_RECORD: Final = (
     f"only a system record of source type {RECURRENCE_SOURCE_TYPE!r}, "
-    f"{ATTESTATION_LAPSE_SOURCE_TYPE!r} or {PLAN_LAPSE_SOURCE_TYPE!r} names a response gap stream"
+    f"{ATTESTATION_LAPSE_SOURCE_TYPE!r}, {PLAN_LAPSE_SOURCE_TYPE!r} or "
+    f"{REPORTING_LAPSE_SOURCE_TYPE!r} names a response gap stream"
+)
+
+#: Every response gap head type, as one message names them all.
+_HEAD_TYPES_TEXT: Final = (
+    f"{', '.join(RESPONSE_GAP_HEAD_TYPES[:-1])} or {RESPONSE_GAP_HEAD_TYPES[-1]}"
 )
 
 #: A target rating as `str(int)` spells one: a single digit from 1 to 5 (plan D5, F9).
@@ -842,17 +900,16 @@ class EventRepository:
                 requires_schema=CHANGE_GAP_STREAM_SCHEMA_VERSION,
             )
         if is_response_gap_stream(stream_id):
-            # A response gap stream needs schema 7 and a plan lapse head 8, chosen by the head
-            # as a hold's is, and marked with its events in one transaction, so a rollback
-            # undoes both (ADR 0019). The batch is whole, so its first event is the head.
+            # A response gap stream needs schema 7, a plan lapse head 8 and a reporting lapse
+            # head 9, chosen by the head as a hold's is, and marked with its events in one
+            # transaction, so a rollback undoes both (ADR 0019, ADR 0020). The batch is whole,
+            # so its first event is the head.
             return self._store.append(
                 stream_id,
                 prepared,
                 expected_version=expected_version,
-                requires_schema=(
-                    RESPONSE_GAP_PLAN_SCHEMA_VERSION
-                    if pending[0].event_type == RESPONSE_GAP_PLAN_LAPSED
-                    else RESPONSE_GAP_STREAM_SCHEMA_VERSION
+                requires_schema=_RESPONSE_GAP_HEAD_SCHEMAS.get(
+                    pending[0].event_type, RESPONSE_GAP_STREAM_SCHEMA_VERSION
                 ),
             )
         return self._store.append(stream_id, prepared, expected_version=expected_version)
@@ -2115,7 +2172,8 @@ def response_gap_head_type(observation: Observation) -> str:
     """Return the head type one response gap record's stream opens with.
 
     A recurrence and a lapsed attestation open with `response_gap.recorded`, a lapsed planned
-    response with `response_gap.plan_lapsed` (ADR 0019, section of 2026-11-27).
+    response with `response_gap.plan_lapsed` (ADR 0019, section of 2026-11-27), and a lapsed
+    reporting cycle with `response_gap.reporting_lapsed` (ADR 0020, section of 2026-11-28).
     """
 
     response_gap_stream_id_of(observation)
@@ -2167,13 +2225,13 @@ def response_gap_record_problem(
     A response gap stream id is its record's fingerprint (ADR 0019), so either event on a stream
     whose id names none is a `responsegap_stream_mismatch`, and so is a record whose fingerprint
     is another stream's. The record must be one a failed response mints, else a
-    `responsegap_identity_breach`: a system record of the recurrence, lapsed attestation or
-    lapsed planned response source type, which a record of any other kind names no such stream
-    by; that kind's tool, parser and record id, its derived id, disposition `open`, severity
-    `unknown`, no source identifier or artifact, and the builder's description; and exactly that
-    kind's metadata keys, with the values `_response_gap_metadata_problem` holds, the title
-    included. Whether the head agrees with its record takes both events, which is
-    `response_gap_record_disagreement`'s business.
+    `responsegap_identity_breach`: a system record of the recurrence, lapsed attestation, lapsed
+    planned response or lapsed reporting cycle source type, which a record of any other kind
+    names no such stream by; that kind's tool, parser and record id, its derived id, disposition
+    `open`, severity `unknown`, no source identifier or artifact, and the builder's description;
+    and exactly that kind's metadata keys, with the values `_response_gap_metadata_problem`
+    holds, the title included. Whether the head agrees with its record takes both events, which
+    is `response_gap_record_disagreement`'s business.
 
     Returns None for an event no response gap stream carries and for a stream of another kind,
     which are the stream-kind check's business rather than this one's.
@@ -2274,8 +2332,8 @@ def response_gap_head_order_message(stream_id: str) -> str:
     """Word a response gap stream whose first event is not its head, wherever it is reported."""
 
     return (
-        f"response gap stream {stream_id!r} does not open with its {RESPONSE_GAP_RECORDED} or "
-        f"{RESPONSE_GAP_PLAN_LAPSED} head; a response gap stream is written head first"
+        f"response gap stream {stream_id!r} does not open with its {_HEAD_TYPES_TEXT} head; a "
+        "response gap stream is written head first"
     )
 
 
@@ -2283,9 +2341,9 @@ def response_gap_write_once_message(stream_id: str) -> str:
     """Word a response gap stream being written as anything but its one whole batch (ADR 0019)."""
 
     return (
-        f"response gap stream {stream_id!r} is written once, as its {RESPONSE_GAP_RECORDED} or "
-        f"{RESPONSE_GAP_PLAN_LAPSED} head and then its record in one batch; a recorded response "
-        "gap is append-only history, so the first payload stands"
+        f"response gap stream {stream_id!r} is written once, as its {_HEAD_TYPES_TEXT} head and "
+        "then its record in one batch; a recorded response gap is append-only history, so the "
+        "first payload stands"
     )
 
 
@@ -2349,7 +2407,12 @@ def _response_gap_metadata_problem(payload: Mapping[str, Any]) -> str | None:
         return _recurrence_metadata_problem(payload, raw)
     if kind.source_type == PLAN_LAPSE_SOURCE_TYPE:
         return _plan_lapse_metadata_problem(payload, raw)
-    return _attestation_lapse_metadata_problem(payload, raw)
+    if kind.source_type == REPORTING_LAPSE_SOURCE_TYPE:
+        return _reporting_lapse_metadata_problem(payload, raw)
+    if kind.source_type == ATTESTATION_LAPSE_SOURCE_TYPE:
+        return _attestation_lapse_metadata_problem(payload, raw)
+    # A fifth kind must name its own check here rather than read as a lapsed attestation.
+    raise AssertionError(f"no metadata check for {kind.source_type!r}")  # pragma: no cover
 
 
 def _recurrence_metadata_problem(payload: Mapping[str, Any], raw: Mapping[str, Any]) -> str | None:
@@ -2583,6 +2646,129 @@ def _plan_lapse_metadata_problem(payload: Mapping[str, Any], raw: Mapping[str, A
     if payload.get("title") != title:
         return f"its title is {shown(payload.get('title'))}"
     return None
+
+
+def _reporting_lapse_metadata_problem(
+    payload: Mapping[str, Any], raw: Mapping[str, Any]
+) -> str | None:
+    """Return the first way a lapsed reporting cycle's metadata is not what its writer stores.
+
+    The rule is a reporting rule, which names the record's resource, and the force one the
+    pinned rules give it in a supported class; the anchor is one of its two kinds; both instants
+    are spelled as the writer spells one, the due instant is the instant the record is observed
+    at, after its anchor, and the record is ingested strictly after it, as the run that records a
+    lapse is; the log digest is sixty-four lowercase hex digits; the context key is the one the
+    rule and the two instants spell; the one evidence id names the log; and the title is the
+    one they build. The log itself is no part of the record, so nothing here reads it (ADR 0020).
+    """
+
+    rule = raw["reporting.rule"]
+    if rule not in REPORTING_RULE_IDS:
+        return f"its metadata reporting.rule is {shown(rule)}, not a reporting rule"
+    resource = payload.get("resource")
+    subject = (
+        (resource.get("resource_type"), resource.get("resource_id"))
+        if isinstance(resource, Mapping)
+        else (None, None)
+    )
+    expected = (REPORTING_LAPSE_RESOURCE_TYPE, f"{REPORTING_LAPSE_RESOURCE_PREFIX}{rule}")
+    if subject != expected:
+        return (
+            f"its resource is {shown(subject[0])}:{shown(subject[1])}, where its metadata names "
+            f"{expected[0]}:{expected[1]}"
+        )
+    forces = _reporting_rule_forces(rule)
+    if not forces:
+        return (
+            f"its metadata reporting.rule is {rule}, which the pinned rules select in no "
+            "supported class, so no force can be held to it"
+        )
+    if raw["reporting.force"] not in forces:
+        return (
+            f"its metadata reporting.force is {shown(raw['reporting.force'])}, not the force the "
+            f"pinned rules give {rule} ({', '.join(sorted(forces))})"
+        )
+    if raw["reporting.anchor"] not in REPORTING_ANCHOR_VALUES:
+        return (
+            f"its metadata reporting.anchor is {shown(raw['reporting.anchor'])}, not one of "
+            f"{', '.join(REPORTING_ANCHOR_VALUES)}"
+        )
+    anchor_text = raw["reporting.anchorAt"]
+    anchor_at = _canonical_instant(anchor_text)
+    if anchor_at is None:
+        return (
+            f"its metadata reporting.anchorAt is {shown(anchor_text)}, not an instant as its "
+            "writer spells one"
+        )
+    due_text = raw["reporting.dueAt"]
+    due_at = _canonical_instant(due_text)
+    if due_at is None:
+        return (
+            f"its metadata reporting.dueAt is {shown(due_text)}, not an instant as its writer "
+            "spells one"
+        )
+    observed = _utc_text(payload.get("observed_at"))
+    if due_text != observed:
+        return (
+            f"its metadata reporting.dueAt is {shown(due_text)}, where the record is observed at "
+            f"{shown(observed)}"
+        )
+    if anchor_at >= due_at:
+        return (
+            f"its metadata reporting.anchorAt is {shown(anchor_text)}, which is not before its "
+            f"due instant {shown(due_text)}"
+        )
+    # The writer ingests a lapse at its run's as-of, which is strictly after the due instant.
+    # NOTE: A missing or unreadable `ingested_at` never reaches here on a store path, as for a
+    # plan lapse, so the `None` arm answers only a direct call.
+    ingested = _utc_text(payload.get("ingested_at"))
+    if ingested is None or parse_utc(ingested) <= due_at:
+        return (
+            f"it is ingested at {shown(payload.get('ingested_at'))}, not after its due instant "
+            f"{shown(due_text)}; a lapse is recorded only by a run past its due instant"
+        )
+    digest = raw["reporting.logSha256"]
+    if not isinstance(digest, str) or _SHA256_TEXT.fullmatch(digest) is None:
+        return (
+            f"its metadata reporting.logSha256 is {shown(digest)}, not sixty-four lowercase hex "
+            "digits"
+        )
+    keyed = f"{rule}:cycle:{anchor_text}:{due_text}"
+    if payload.get("context_key") != keyed:
+        return (
+            f"its context key is {shown(payload.get('context_key'))}, where its metadata names "
+            f"{shown(keyed)}"
+        )
+    if payload.get("evidence_ids") != [f"sha256:{digest}"]:
+        return (
+            f"its evidence ids are {shown(payload.get('evidence_ids'))}, where its metadata "
+            f"names log {shown(digest)}"
+        )
+    title = REPORTING_LAPSE_TITLE.format(rule=rule, anchor_at=anchor_text, due_at=due_text)
+    if payload.get("title") != title:
+        return f"its title is {shown(payload.get('title'))}"
+    return None
+
+
+@cache
+def _reporting_rule_forces(rule_id: str) -> frozenset[str]:
+    """Return the force the pinned rules give one reporting rule in each supported class.
+
+    A reporting lapse records the force its run's policy read, so a stored one holds one of
+    these and no other member of the force vocabulary (ADR 0020, section of 2026-11-28).
+    """
+
+    snapshot = load_bundled_rule_source_snapshot()
+    forces: set[str] = set()
+    for value in CertificationClass:
+        policy = select_policy(snapshot, CertificationProfile(certification_class=value))
+        # A class whose rules select no such rule gives it no force; none at all is a fault the
+        # check names, never a traceback.
+        try:
+            forces.add(policy.rule(rule_id).force.value)
+        except PolicyRuleNotFoundError:
+            continue
+    return frozenset(forces)
 
 
 @cache

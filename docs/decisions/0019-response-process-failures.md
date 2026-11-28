@@ -572,3 +572,12 @@ schema 8 is newer than supported schema 6" and "... schema 7"), and their `store
 - A warning for a projection whose target is not below the current rating, and for a published
   projection on a remediated or fully mitigated record.
 - The action's kind, owner and evidence, when a user asks for one.
+
+## Amendment 2026-11-28: a fourth kind on the response gap stream
+
+ADR 0020's section of 2026-11-28 records a lapsed reporting cycle as a fourth response gap kind,
+on this record's `response-gap/<fingerprint>` stream under a third head type at schema 9. Every
+report from the store reads the record and publishes it when its selection holds it, the case
+exists once `cases correlate` runs, and the stream opens Decision 11's gate as any response gap
+stream does; only a run given a reporting log compares the record to that log, outside this
+record's divergence pass.

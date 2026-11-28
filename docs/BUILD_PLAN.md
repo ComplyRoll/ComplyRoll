@@ -273,11 +273,17 @@ Target: 4 to 6 weeks
   Every report given `--reporting FILE` publishes both clocks, each lapsed cycle and the
   deliveries after its as-of, and warns about an open lapse. The facts are the operator's
   declared reporting log, a per-run input on both paths; a run with no log has no clock; and a
-  lapse is published, warned about only while open, and not recorded. With it this carried item
-  reads **Delivered, with limits named**; the lapse record is the open line below.
-- Open, carried from the third pull request of the slice as its own line (ruling 2b): a lapsed
+  lapse is published, warned about only while open, and not recorded. That was the state after
+  the third pull request: this carried item read **Delivered, with limits named**, and the lapse
+  record was the open line below, which the fourth pull request now reads Met.
+- Carried from the third pull request of the slice as its own line (ruling 2b): a lapsed
   reporting cycle recorded as the fourth response gap kind, in a store, by a fourth pull
-  request.
+  request. **Met, 2026-11-28** (ADR 0020, section of 2026-11-28; Kyle's rulings R1 1a, R2 2a,
+  R3 3a): `cases response-gaps --reporting FILE` records each lapsed cycle of either rule as a
+  system observation, with its force recorded, `cases correlate` opens one case per cycle, and a
+  report from that store given a log says which
+  windows are recorded. A run with no log records no reporting lapse, and no report flag records
+  one.
 - Carried from Phase 2 as a scope change, 2026-11-14: an initial cloud, container, or CSPM JSON
   adapter selected from design-partner demand.
 - Versioned validation definitions with objectives, scope, schedule, code reference, and explicit

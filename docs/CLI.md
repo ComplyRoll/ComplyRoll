@@ -18,10 +18,10 @@ This page names `--db`'s argument `STORE` and an instant `T`, such as `2026-10-0
 | `complyroll changes pending --db STORE --inventory FILE --class C --as-of T [--calendar-tz NAME] [--kev FILE] [-o FILE]` | Writes the same request from the changes and the evidence a store holds. It refuses artifacts, `--changes`, and `--record-failed-imports`, and writes an empty request when the store recorded no change (ADR 0018) |
 | `complyroll changes record --db STORE --changes FILE [--as-of T] [--actor NAME]` | Appends each change the store lacks as a `change.recorded` event on a stream of its own, in one transaction, marking the store schema 5. A change already recorded is left alone; the same id with a different value is refused as `change_conflict` and nothing is written (ADR 0018). Exits 0 or 1 |
 | `complyroll ingest ARTIFACT... --db STORE [--as-of T] [--record-failed-imports] [--actor NAME]` | Records each artifact and its observations as typed events (`artifact.ingested`, `observation.recorded`) in an append-only SQLite store, validated against published contracts before they are written. Re-running over the same bytes appends nothing. With `--record-failed-imports`, each detection process failure is recorded on its own stream as a `failure.recorded` event and a system observation, and the run exits 3, while the readings ADR 0014 Decision 2 keeps fatal still stop it with exit 1 and nothing written, among them a standalone CycloneDX VEX document, a malformed CycloneDX inventory, and a malformed empty BOM, so one such file stops the whole glob; a failure another failure stream already holds is recorded as a hold on it, as a `failure.held` event; a failure whose bytes the store already holds an outranking reading of is refused with `failure_read_elsewhere`, and the run exits 1 with nothing appended (ADR 0014 Decision 13); a second identity under a tracking id the store or the run already holds is refused with `tracking_id_held`, with or without the flag, and the run exits 1 with nothing appended and, at a path with nothing behind it, no store published; an id the store already holds under two identities is closed, so a run bringing either side is refused the same way, a rerun included; a live pair, two current groups, is named by verify and refused by every report, and `cases correlate` says `store_conflict` when both groups meet in one correlate, and exits 0 and links the later side onto the first's case when the first was already correlated; every report and `cases correlate` name no collision in a latent pair, with at most one side current, and verify warns `tracking_id_latent_pair` and exits 0 on one when the store has no fault (ADR 0008 amendment 2026-11-04); and because that check reads the whole log, a log the read path refuses stops the run as `store_integrity` with nothing appended (ADR 0008 amendment 2026-11-03, second); a store that records a failure is marked schema 2, or 3 once it records a hold, which an earlier build's `ingest`, `cases`, and `report --db` refuse to open |
-| `complyroll cases correlate\|attest-detection\|evaluate\|coverage\|changes\|response-gaps\|list\|history --db STORE` | Opens one case per vulnerability, records attested detection times and operator evaluations as events, lists cases, and prints one case's full history. A changed evaluation appends a second `case.evaluated` event; the earlier one stays readable. `cases correlate` folds each existing case stream it may extend before it appends anything, and refuses a store where one does not fold with the error `report vdt --db` prints, appending nothing. `cases coverage` records each coverage window the store's evidence closed with no verification as a system observation on a stream of its own, marks the store schema 4, and exits 3 when it recorded one (ADR 0015). `cases changes` does the same for each change window the store's recorded changes and evidence closed with no verification, marks the store schema 6, and exits 3 when it recorded one (ADR 0018). `cases response-gaps` records each remediation a later open observation contradicts, each case whose detection time was not attested within its `VER-TFR-EVU` window, and each planned reduction not recorded by its planned time, marks the store schema 7, or 8 once it records a lapsed planned response, and exits 3 when it recorded one (ADR 0019). `cases list` and `cases history` read only `case/` streams, so they print a case whose observations `store verify` faults; `store verify` is the check of the observations behind a case |
-| `complyroll report vdt --db STORE --class C --package-uri URI --from T --to T [--kev FILE] [--inventory FILE] [--reporting FILE] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Rebuilds the Vulnerability Detail Report from the event log through the same record compiler as the stateless path. The output is byte-identical to the stateless report for the same inputs, and that equality is a test; a store holding detection process failures matches the stateless run with `--record-failed-imports` when each failure was ingested at the report's `--as-of` or carries a scanner clock, no stream of its digest is superseded, no two input names share a digest, and no `ingest` reported `failure_held_by_another_stream` (ADR 0014). A store that recorded coverage gaps matches the stateless run with `--record-coverage-gaps` when `cases coverage` ran with the report's inventory, `--as-of`, class, and calendar zone and no evidence inside a recorded window arrived after it (ADR 0015). A store that recorded changes matches the stateless run with that change file but for the change block's `input` and its Markdown intro line (ADR 0008 amendment 2026-11-12). A store that recorded change gaps matches the stateless run with `--record-change-gaps` under the same carve-out when `cases changes` ran with the report's inventory, `--as-of`, and class and no evidence inside a recorded window arrived after it (ADR 0008 amendment 2026-11-14) |
-| `complyroll report avi --db STORE --class C --package-uri URI --from T --to T [--kev FILE] [--inventory FILE] [--reporting FILE] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Rebuilds the Accepted Vulnerability Information report from the same event log through the same record set. The output is byte-identical to the stateless report for the same inputs, and that equality is a test, including one that records the evaluations at two different instants and proves the recording instant never reaches the report. Detection process failures, coverage gaps, and change gaps carry the same conditions as `report vdt --db` (ADR 0014, ADR 0015, ADR 0018), and recorded changes the same carve-out (ADR 0008 amendment 2026-11-12) |
-| `complyroll report historical --db STORE --class C --package-uri URI [--kev FILE] [--inventory FILE] [--reporting FILE] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Rebuilds the Historical VER Activity snapshot from the same event log; it takes no `--from` or `--to`. The output is byte-identical to the stateless snapshot for the same inputs, and that equality is a test. Detection process failures, coverage gaps, and change gaps carry the same conditions as `report vdt --db` (ADR 0014, ADR 0015, ADR 0018), and recorded changes the same carve-out (ADR 0008 amendment 2026-11-12) |
+| `complyroll cases correlate\|attest-detection\|evaluate\|coverage\|changes\|response-gaps\|list\|history --db STORE` | Opens one case per vulnerability, records attested detection times and operator evaluations as events, lists cases, and prints one case's full history. A changed evaluation appends a second `case.evaluated` event; the earlier one stays readable. `cases correlate` folds each existing case stream it may extend before it appends anything, and refuses a store where one does not fold with the error `report vdt --db` prints, appending nothing. `cases coverage` records each coverage window the store's evidence closed with no verification as a system observation on a stream of its own, marks the store schema 4, and exits 3 when it recorded one (ADR 0015). `cases changes` does the same for each change window the store's recorded changes and evidence closed with no verification, marks the store schema 6, and exits 3 when it recorded one (ADR 0018). `cases response-gaps` records each remediation a later open observation contradicts, each case whose detection time was not attested within its `VER-TFR-EVU` window, each planned reduction not recorded by its planned time, and with `--reporting FILE` each reporting cycle that fell due with no delivery declared, marks the store schema 7, 8 once it records a lapsed planned response, or 9 once it records a lapsed reporting cycle, and exits 3 when it recorded one (ADR 0019, ADR 0020). `cases list` and `cases history` read only `case/` streams, so they print a case whose observations `store verify` faults; `store verify` is the check of the observations behind a case |
+| `complyroll report vdt --db STORE --class C --package-uri URI --from T --to T [--kev FILE] [--inventory FILE] [--reporting FILE] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Rebuilds the Vulnerability Detail Report from the event log through the same record compiler as the stateless path. The output is byte-identical to the stateless report for the same inputs, and that equality is a test; a store holding detection process failures matches the stateless run with `--record-failed-imports` when each failure was ingested at the report's `--as-of` or carries a scanner clock, no stream of its digest is superseded, no two input names share a digest, and no `ingest` reported `failure_held_by_another_stream` (ADR 0014). A store that recorded coverage gaps matches the stateless run with `--record-coverage-gaps` when `cases coverage` ran with the report's inventory, `--as-of`, class, and calendar zone and no evidence inside a recorded window arrived after it (ADR 0015). A store that recorded changes matches the stateless run with that change file but for the change block's `input` and its Markdown intro line (ADR 0008 amendment 2026-11-12). A store that recorded change gaps matches the stateless run with `--record-change-gaps` under the same carve-out when `cases changes` ran with the report's inventory, `--as-of`, and class and no evidence inside a recorded window arrived after it (ADR 0008 amendment 2026-11-14). A store that recorded a lapsed reporting cycle, given `--reporting`, adds `recorded` and `trackingId` to each reporting window and may add response gap notes, so its reporting block differs from the stateless run's (ADR 0020, section of 2026-11-28) |
+| `complyroll report avi --db STORE --class C --package-uri URI --from T --to T [--kev FILE] [--inventory FILE] [--reporting FILE] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Rebuilds the Accepted Vulnerability Information report from the same event log through the same record set. The output is byte-identical to the stateless report for the same inputs, and that equality is a test, including one that records the evaluations at two different instants and proves the recording instant never reaches the report. Detection process failures, coverage gaps, and change gaps carry the same conditions as `report vdt --db` (ADR 0014, ADR 0015, ADR 0018), recorded changes the same carve-out (ADR 0008 amendment 2026-11-12), and a store that recorded a lapsed reporting cycle the same reporting carve-out (ADR 0020) |
+| `complyroll report historical --db STORE --class C --package-uri URI [--kev FILE] [--inventory FILE] [--reporting FILE] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Rebuilds the Historical VER Activity snapshot from the same event log; it takes no `--from` or `--to`. The output is byte-identical to the stateless snapshot for the same inputs, and that equality is a test. Detection process failures, coverage gaps, and change gaps carry the same conditions as `report vdt --db` (ADR 0014, ADR 0015, ADR 0018), recorded changes the same carve-out (ADR 0008 amendment 2026-11-12), and a store that recorded a lapsed reporting cycle the same reporting carve-out (ADR 0020) |
 | `complyroll store verify --db STORE` | Walks the whole log checking every event column for valid UTF-8 (`event_text_invalid`), and every schema object the store never created (`schema_text_invalid`), event names against the append grammar, positive integer version columns, payload digests, stored JSON and timestamps against the append rules and the exact text `append` writes, sequence and stream-version contiguity, the sequence counter, each projection checkpoint for a non-negative integer count and a readable time (`projection_checkpoint_invalid`), the schema definitions, the header's schema marker and application id, and the migration records against the marker, then audits the domain (every payload against its published contract, every event against its stream kind and the artifact identity its stream names, every case stream id for its tracking id and every case stream for exactly one `case.created`, as its first event (`case_stream_mismatch`), every artifact stream for completeness in both directions and for repeated observation identifiers, every failure and coverage stream for its one head and one observation, every change stream for its one `change.recorded` and the change id its stream digests, every change gap stream for its one head and one observation, for the gap record its head restates, and for the recorded change its head names, every response gap stream for its one head and one observation and for the record its head restates, every case that records a disposition with no evaluation, the current evaluation of each case a report would print against its detection time, every pair of current groups a report would publish under one tracking id (`tracking_id_collision`), every clock a store holds that a report, `cases coverage`, `cases changes` or `cases correlate` cannot compute with: a source clock with no UTC instant, on an observation of any stream, and a detection time or evaluation `completedAt` whose deadline overflows, which only a report computes (`clock_out_of_range`), every metadata envelope), and exits non-zero on any fault, including on files the normal open refuses. On a store with no fault, each tracking id the log holds under two identities prints WARNING `tracking_id_latent_pair` on standard error and verify still exits 0 (ADR 0008 amendment 2026-11-04). A metadata envelope outside the rules, an event on a non-case stream it does not belong on (with the contract or count faults only that event causes) and a failure, coverage, change, change gap or response gap schema marker left low are reported here: no report and no case writer refuses them, `ingest --record-failed-imports` refuses only to resume a failure stream that holds such an event and `cases coverage` only a coverage stream, and none changes a report's bytes (ADR 0008). A misplaced event is the exception on change, coverage, and change gap streams: an event on a change stream that does not belong there, or a `change.recorded` on any other stream, is refused as `history_invalid` by `report --db --inventory` and by `changes pending --db`, the two readers of change streams (ADR 0018 Decision 10), and an event on a coverage, change gap or response gap stream that does not belong there is refused as `history_invalid` by every command that reads the store's observations back (ADR 0015 Decision 34, ADR 0018 Decision 13, ADR 0019 Decision 10) |
 | `complyroll validate REPORT --schema vulnerability-detail\|accepted-vulnerability\|historical-activity` | Validates a report against the pinned official schema, offline, printing JSON Pointers for every failure and the exact schema provenance |
 | `stigroll <files> [--cci-list U_CCI_List.xml] [--format markdown\|csv\|json] [-o FILE]` | The predecessor STIG roll-up, rebuilt on the hardened adapters; its roll-up is locked to its original output byte-for-byte, and its warning and error lines escape control characters |
@@ -91,7 +91,8 @@ Four rules hold across the table:
   --record-failed-imports`, `cases coverage`, `cases changes`, and `cases response-gaps`.
 - Overdue state, KEV clocks, WARNING and INFO diagnostics, and `--inventory` alone never change an
   exit code. A report with overdue records exits 0. `--reporting` and a lapsed reporting cycle
-  never change one either (ADR 0020).
+  never change a report's exit code either (ADR 0020); `cases response-gaps --reporting` exits 3
+  when it records a lapse, as it does for every response gap.
 - `report --db` answers 0 or 1 only. No exit code depends on scanner severity or CVSS.
 
 A failed scanner invocation that is not flagged exits 0 with WARNING `execution_unsuccessful`, so
@@ -447,8 +448,9 @@ warning.
 In a store, `cases response-gaps` records those failures, and one more, as `VDR-CSO-FAV` system
 records: a remediation that did not hold, one record per resource that came back; a case whose
 detection time was not attested within the `VER-TFR-EVU` window from the earliest ingest of its
-linked evidence; and a lapsed planned response, one record per case and plan. No report flag
-records any of them. A report from a store that holds a response gap
+linked evidence; and a lapsed planned response, one record per case and plan. With
+`--reporting FILE` it also records each lapsed reporting cycle (Reporting clocks below). No
+report flag records any of them. A report from a store that holds a response gap
 reads it against its own run with one of four INFO notes, each located at
 `<record id> <case tracking id>`:
 
@@ -533,8 +535,30 @@ and nothing written:
 
 A clock measures the operator's declared delivery only. ComplyRoll does not see a delivery, its
 content or its recipients. Only an open lapsed cycle raises the warning; a cycle that lapsed and
-was then delivered is published in the block and the Markdown table and raises none. No lapse is
-recorded as a case.
+was then delivered is published in the block and the Markdown table and raises none. No report
+records a lapse as a case; `cases response-gaps --reporting FILE` does, in a store (below).
+
+A report from a store that holds a lapsed reporting cycle, given `--reporting`, is
+reporting-gap aware: each window of the block gains `recorded` and `trackingId`, and the Lapsed
+reporting cycles table gains Recorded and Tracking ID columns under one fixed sentence. A store
+that never recorded one, and every stateless run, keeps the reporting block above. Three INFO notes
+name
+where the store and the run disagree, after the reporting notes and before the other response gap
+notes:
+
+| Code | When | Location |
+|---|---|---|
+| `response_gap_unrecorded` | The run derives a lapsed window no record carries | `<log name> <rule id>` |
+| `response_gap_contradicted` | A recorded lapse the run derives no window for, while the log given to this run declares a delivery of that rule inside the record's own cycle; the note names the earliest and gives no advice, since the store holds no record of the log | `reporting-lapse <rule id> <anchor instant> <due instant>` |
+| `response_gap_unmatched` | A recorded lapse the run derives no window for, with no such delivery, so the log, class or calendar zone may differ from the run that recorded it | `reporting-lapse <rule id> <anchor instant> <due instant>` |
+
+A recorded lapse whose due instant is at or after the run's `--as-of` gets no divergence note;
+the report still reads it as any other record. A report given no log has no block: it reads a
+recorded lapse as it reads every observation, publishes it when its selection holds it, and writes
+no reporting note, and the case exists once `cases correlate` runs. A recorded lapse is a response
+gap stream, so in a store whose only response gap it is, every report, given a log or not, also
+writes the other response gap notes above for any older kind the run derives and no record
+carries, as Kyle ruled on 2026-11-28 (ADR 0020, section of 2026-11-28, Decision 14).
 
 ## The cases subcommands
 
@@ -550,14 +574,14 @@ complyroll cases coverage --db STORE --inventory FILE --class C --as-of T
 complyroll cases changes --db STORE --inventory FILE --class C --as-of T
     [--calendar-tz NAME] [--actor NAME]
 complyroll cases response-gaps --db STORE --class C --as-of T [--calendar-tz NAME]
-    [--actor NAME]
+    [--reporting FILE] [--actor NAME]
 complyroll cases list --db STORE
 complyroll cases history TRACKING_ID --db STORE
 ```
 
 `cases list` prints one row per case. Once the store holds a coverage gap, change detection gap,
-remediation recurrence, lapsed attestation, or lapsed planned response case it adds a last
-column, `CONTEXT KEY`, with that
+remediation recurrence, lapsed attestation, lapsed planned response, or lapsed reporting cycle
+case it adds a last column, `CONTEXT KEY`, with that
 case's context key, and `-` for every other case; a listing with none of them is unchanged. A
 change id may hold spaces, so the key cell runs to the end of its line. It folds only the case
 streams, so it still lists the cases of a store that `store verify` rejects for damage elsewhere,
@@ -649,11 +673,12 @@ with exit 1 and append nothing:
 | A rules dataset without `VDR-CSO-DAC`, on a store that holds a change | `change_rule_unavailable` |
 | A change or change gap stream that is not whole, or holds an event its kind does not carry | `history_invalid` |
 
-`cases response-gaps` derives the three kinds of response gap from the store exactly as a report
-from the store reads them, recurrences first, then lapsed attestations, then lapsed planned
-responses, and appends one `response-gap/<fingerprint>` stream per record it has not recorded,
-written whole in one batch: a head event and the record's system observation (ADR 0019). The head
-is `response_gap.recorded` for the first two kinds and `response_gap.plan_lapsed` for the third.
+`cases response-gaps` derives the response gaps from the store exactly as a report from the store
+reads them, recurrences first, then lapsed attestations, then lapsed planned responses, and, with
+`--reporting FILE`, then lapsed reporting cycles, and appends one `response-gap/<fingerprint>`
+stream per record it has not recorded, written whole in one batch: a head event and the record's
+system observation (ADR 0019). The head is `response_gap.recorded` for the first two kinds,
+`response_gap.plan_lapsed` for the third and `response_gap.reporting_lapsed` for the fourth.
 A remediation that did not hold is read from the report's own grouping of
 every current open observation, linked or not, so it is recorded before `cases correlate` links
 what came back. A failed remediation and resource is recorded once: a scan dated earlier than the
@@ -681,11 +706,24 @@ planned time, the store holds a reduction to the target or below inside the wind
 rating is at or below the target, or the record resolves to `remediated`, `fully_mitigated` or
 `false_positive`. A revised plan is a
 new plan read on its own terms, and may itself be overdue and unmet; closing as `accepted` or
-`partially_mitigated` prevents nothing. So the record is only as frequent as the runs. It prints
-one line per record, first those it recorded and then those already recorded, and a count.
-Each record line is the record's id and its title less the rule. The record lines below are
-output and cannot wrap. The first block is the golden store of `historical-response-gaps`, the
-second that of `historical-planned-response`:
+`partially_mitigated` prevents nothing. So the record is only as frequent as the runs. A lapsed
+reporting cycle is recorded only with `--reporting FILE`: the run derives both reporting clocks
+from that log through the report's own derivation, under `--class` and `--calendar-tz`, and
+records every window it lists, a cycle a late delivery resumed and the open lapsed one alike, of
+either rule, each as a system observation; once `cases correlate` runs, one case is one cycle.
+A new reporting lapse whose `VER-TFR-EVU` deadline does not fit under every class `store verify`
+checks, which only a library caller's hand-built log reaches, is refused as `clock_out_of_range`
+before the first append; the three older kinds are written as before. A cycle that falls due
+exactly at `--as-of` has not lapsed. A late delivery added to the log afterwards keeps the same
+record; a changed `since`, class or calendar zone, or a moved anchoring delivery, can record the
+same miss again under its new cycle, and the old record then reads `unmatched` or
+`contradicted`. The derivation's `reporting_*` notes go to standard error first, as a report
+prints them. A second `--reporting` is `invalid_option`
+and a log the reader refuses is `invalid_input`, both before the store is opened. It prints one
+line per record, first those it recorded and then those already recorded, and a count. Each
+record line is the record's id and its title less the rule. The record lines below are output
+and cannot wrap. The first block is the golden store of `historical-response-gaps`, the second
+that of `historical-planned-response`, the third that of `historical-reporting-lapse`:
 
 ```text
 obs-96b8956b3a49f8026796a7ef9c68a42448ada45873af753313b60c3d910b2806: recorded remediation of case-748ec5056f5557ed recorded 2026-09-05T15:00:00Z did not hold: image:registry.example.test/recurrence/api:1.4.2/usr/lib/libexample-json.so.2 detected again 2026-09-12T08:40:00Z
@@ -698,10 +736,19 @@ obs-4bcc9691dc01e41d9981f1bb5ae812e64c2972b276b4179608c0fb5eace781e6: recorded p
 recorded 1 response gap(s), skipped 0 already-recorded response gap(s)
 ```
 
+```text
+obs-adbc8c60f6778d503baa4c926f1ded0482ba253563a9f7b62c7ef2bcfbbacdf0: recorded VER-TFR-MHR reporting cycle from 2026-08-01T00:00:00Z fell due 2026-09-01T00:00:00Z with no delivery declared by then
+obs-c1e2ed57b0ce65013676d0bc99d2767444281e612cecff791d2ad00165d735f0: recorded VER-TFR-MRH reporting cycle from 2026-08-10T00:00:00Z fell due 2026-08-24T00:00:00Z with no delivery declared by then
+recorded 2 response gap(s), skipped 0 already-recorded response gap(s)
+```
+
 It exits 3 when it recorded one and 0 otherwise, so a rerun appends nothing. A store with nothing
-to record exits 0 and marks no schema. The first record marks the store schema 7, which an earlier
-build refuses to open, and the first lapsed planned response marks it schema 8, which a build that
-knows only schema 7 refuses to open; a store that records only the two earlier kinds stays at 7.
+to record exits 0 and marks no schema. Each head needs a least schema: `response_gap.recorded` 7,
+`response_gap.plan_lapsed` 8 and `response_gap.reporting_lapsed` 9. An append raises the store's
+marker only as far as its head needs, never lowers it, and writes every migration record in
+between, so a first run that records only a reporting lapse takes a store from 1 straight to 9,
+and one that records only a plan lapse takes it from 1 to 8. A build that knows only a lower
+schema refuses the store at open.
 A recorded gap reaches a report from the store at once, but it is not a case
 until `cases correlate` runs. These stop the run with exit 1 and append nothing:
 
@@ -713,6 +760,9 @@ until `cases correlate` runs. These stop the run with exit 1 and append nothing:
 | A response gap stream that is not whole, or holds an event its kind does not carry | `history_invalid` |
 | A case, stale or not, that records a disposition and no evaluation, which a report from the store also refuses; a build at `09193ab` ran past it | `disposition_without_evaluation` |
 | A record this run would append that opens a group under an id another record already publishes, such as a provider override equal to its correlation id | `tracking_id_collision` |
+| A second `--reporting` | `invalid_option`: `cases response-gaps takes one --reporting file, not 2` |
+| A reporting log the reader refuses, or one that cannot be read | `invalid_input` |
+| A rules dataset without either reporting rule, on a run given `--reporting` | `reporting_rule_unavailable` |
 
 `--db`, `--class`, and `--as-of` are required, so leaving one out is a usage error with exit 2.
 

@@ -1,0 +1,18 @@
+{
+  "schema": "complyroll.reporting",
+  "schemaVersion": 1,
+  "name": "recorded-reporting-log",
+  "rules": [
+    {
+      "ruleId": "VER-TFR-MHR",
+      "since": "2026-08-01T00:00:00Z"
+    },
+    {
+      "ruleId": "VER-TFR-MRH",
+      "since": "2026-08-01T00:00:00Z",
+      "deliveries": [
+        {"deliveredAt": "2026-08-10T00:00:00Z", "reference": "SYNTHETIC feed update 1"}
+      ]
+    }
+  ]
+}

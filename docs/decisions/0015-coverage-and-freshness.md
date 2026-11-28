@@ -921,3 +921,33 @@ edited.
   `REPORT_DIAGNOSTIC_CODES` gains the WARNING `planned_reduction_lapsed`, 78 codes in all.
 - **The `cases list` column covers the new kind.** A lapsed planned response case shows its
   context key in the `CONTEXT KEY` column, which also appears once the store holds one.
+
+## Amendment (2026-11-28): the lapsed reporting cycle joins the system record tables
+
+ADR 0020's section of 2026-11-28 records a lapsed reporting cycle under a seventh reserved source
+type, `complyroll.reporting-cycle`. These decisions read wider from this date. Their text is not
+edited.
+
+- **Decision 23's kind names gain one.** The refusal names the record "lapsed reporting cycle". It
+  is matched by `sourceRecordId` `reporting-lapse`, `sourceType` `complyroll.reporting-cycle`, and
+  the context key `<rule id>:cycle:<anchor instant>:<due instant>`. A lone match short of a key is
+  refused as before, ending "a lapsed reporting cycle is matched by sourceRecordId, sourceType and
+  contextKey together, so add" and the keys it leaves out.
+- **Decision 24's remedies gain one.** Its `evaluation_before_detection` remedy reads "a lapsed
+  reporting cycle is detected when its cycle fell due, so evaluate it at or after that instant, or
+  correct completedAt".
+- **Decision 25's walk test finds seven reserved types.** The new type has its kind name, its order
+  remedy, and its attestation clause, "for a lapsed reporting cycle, from the instant its cycle
+  fell due". The three tables gained it with its builder, and `tests/test_response_gaps.py`, which
+  pinned exactly six types, now pins seven.
+- **Decision 26 holds for the new kind.** A recorded lapsed reporting cycle is a permanent fact,
+  closed only by a disposition from an evaluation matched on the full triple.
+- **Decisions 28, 38 to 40 and the amendment of 2026-11-12 have reporting twins.** The window keys
+  `recorded` and `trackingId` appear on the reporting block's windows only when the run has a log
+  and the store holds a stream of this kind's own head, and the three notes reuse the response gap
+  codes, `response_gap_unrecorded`, `response_gap_contradicted` and `response_gap_unmatched`. A
+  recorded lapse is read on its own window, and one whose due instant is at or after the run's
+  as-of is not read, so this kind closes for itself the past-as-of limit named in the amendment of
+  2026-11-14. `REPORT_DIAGNOSTIC_CODES` gains no code.
+- **The `cases list` column covers the new kind.** A lapsed reporting cycle case shows its context
+  key in the `CONTEXT KEY` column, which also appears once the store holds one.

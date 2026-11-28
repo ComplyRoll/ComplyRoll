@@ -14,7 +14,9 @@ carries and each recorded gap this run derives no window for (ADR 0015). A recor
 feeds the change block when the run has an inventory, and a change gap stream reads back as
 its gap record and makes the block change-gap aware the same way (ADR 0018). A response gap
 stream reads back as its record, and a store holding one names each response gap this run
-derives that no record carries and each recorded one this run cannot rebuild (ADR 0019).
+derives that no record carries and each recorded one this run cannot rebuild (ADR 0019). A
+store holding a lapsed reporting cycle makes a run given a reporting log reporting-gap aware,
+so its reporting block, alone among the blocks, can differ from the stateless run's (ADR 0020).
 
 Detection-time attestations are per case here rather than one flag on the command line.
 An attestation still applies only to a group where no observation declares a source
@@ -34,7 +36,7 @@ from typing import TYPE_CHECKING
 from complyroll.adapters import DiagnosticLevel
 from complyroll.correlation import group_open_observations
 from complyroll.events import EventRepository, is_failure_stream
-from complyroll.models import Observation
+from complyroll.models import Observation, ObservationOrigin
 
 from .avi import CompiledAviReport, project_avi
 from .changes import ChangeProjection, StoredChangeSet
@@ -49,6 +51,7 @@ from .model import (
     ReportOptions,
 )
 from .records import compile_record_set, derive_request_changes
+from .response_gaps import REPORTING_LAPSE_SOURCE_TYPE
 from .vdt import CompiledVdtReport, project_vdt
 
 if TYPE_CHECKING:  # pragma: no cover - imported for annotations only
@@ -121,7 +124,10 @@ def compile_record_set_from_history(
     would claim an input the history does not hold. The store's own recorded changes feed the
     block instead, and with no inventory there is no block to feed (ADR 0018).
     `options.reporting` is read here as on the stateless path: no store holds a reporting log,
-    so it is a per-run input on both, and the two blocks are the same bytes (ADR 0020).
+    so it is a per-run input on both, and the two blocks are the same bytes (ADR 0020) until the
+    store holds a lapsed reporting cycle. Then the run is reporting-gap aware: every lapsed
+    window names the recorded lapse that carries it or none, and each divergence between the
+    store's lapses and this run's windows is named (ADR 0020, section of 2026-11-28).
     """
 
     if not isinstance(options, ReportOptions):
@@ -176,6 +182,17 @@ def compile_record_set_from_history(
         change_gap_aware=(options.inventory is not None and repository.holds_change_gap_stream()),
         remediated_at=remediation_instants(cases),
         response_gap_history=gap_history,
+        # Aware only once the store holds a lapsed reporting cycle, read from the observations
+        # already rehydrated: the reader refuses a head that disagrees with its record, so a
+        # record of the type is a stream of this head (PR 4 plan D8).
+        reporting_gap_aware=(
+            options.reporting is not None
+            and any(
+                item.origin is ObservationOrigin.SYSTEM
+                and item.source_type == REPORTING_LAPSE_SOURCE_TYPE
+                for item in observations
+            )
+        ),
     )
 
 

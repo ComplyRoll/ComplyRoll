@@ -123,13 +123,20 @@ from .model import (
     iso,
     require_aware,
 )
-from .reporting import ReportingAnchor, ReportingResult, ReportingStatus, derive_reporting
-from .reporting_input import ReportingLog
+from .reporting import (
+    ReportingAnchor,
+    ReportingResult,
+    ReportingStatus,
+    ReportingWindow,
+    derive_reporting,
+)
+from .reporting_input import Delivery, ReportingLog
 from .response_gaps import (
     ATTESTATION_LAPSE_RECORD_ID,
     ATTESTATION_LAPSE_SOURCE_TYPE,
     PLAN_LAPSE_SOURCE_TYPE,
     RECURRENCE_SOURCE_TYPE,
+    REPORTING_LAPSE_SOURCE_TYPE,
     LapseClockError,
     PlanLapse,
     RemediationRecurrence,
@@ -142,6 +149,7 @@ from .response_gaps import (
     rebuilt_recurrence,
     recurrence_slot,
     remediation_recurrence,
+    reporting_lapse_observation,
 )
 
 # *--- Configuration ---*
@@ -149,8 +157,19 @@ from .response_gaps import (
 _KEV_RULE = "VDR-TFR-KEV"
 _T = TypeVar("_T")
 _CVE_PREFIX = "CVE-"
-#: The reserved source types a response gap stream records (ADR 0019).
+#: The reserved source types a response gap stream records (ADR 0019, ADR 0020); each record of
+#: one maps to the published id of the record that carries it.
 _RESPONSE_GAP_SOURCE_TYPES = frozenset(
+    {
+        RECURRENCE_SOURCE_TYPE,
+        ATTESTATION_LAPSE_SOURCE_TYPE,
+        PLAN_LAPSE_SOURCE_TYPE,
+        REPORTING_LAPSE_SOURCE_TYPE,
+    }
+)
+#: The three kinds the family's divergence pass reads. A lapsed reporting cycle is read only on
+#: a reporting-gap-aware run, against the run's own log (PR 4 plan D9).
+_FAMILY_RESPONSE_GAP_SOURCE_TYPES = frozenset(
     {RECURRENCE_SOURCE_TYPE, ATTESTATION_LAPSE_SOURCE_TYPE, PLAN_LAPSE_SOURCE_TYPE}
 )
 
@@ -305,6 +324,7 @@ def compile_record_set(
     change_gap_aware: bool = False,
     remediated_at: Mapping[str, datetime] | None = None,
     response_gap_history: ResponseGapHistory | None = None,
+    reporting_gap_aware: bool = False,
 ) -> CompiledRecordSet:
     """Compile the period-agnostic record set from already-normalized inputs.
 
@@ -332,6 +352,11 @@ def compile_record_set(
     instant (ADR 0019). With `response_gap_history`, which only a compile from a store that
     recorded a response gap passes, each response gap this run derives that no record carries,
     and each recorded one this run derives no gap for, is named in an INFO note (ADR 0019).
+    With `reporting_gap_aware`, which only a compile from a store that recorded a lapsed
+    reporting cycle passes and which needs the options' reporting log, every lapsed window is
+    mapped to the record that carries it, or to None, and each window no record carries and each
+    recorded lapse this run derives no window for is named in an INFO note (ADR 0020, section of
+    2026-11-28).
     """
 
     if not isinstance(options, ReportOptions):
@@ -402,6 +427,8 @@ def compile_record_set(
     reporting = (
         None if options.reporting is None else _reporting(options.reporting, policy, options.as_of)
     )
+    if reporting_gap_aware and reporting is None:
+        raise ValueError("a reporting-gap-aware compile needs a reporting log")
 
     compiled: list[CompiledVulnerability] = []
     # Each record with no detection time, as (correlation id, label), named in id order.
@@ -609,6 +636,23 @@ def compile_record_set(
     # The reporting block follows the change block, and its notes follow the change notes.
     if reporting is not None:
         diagnostics.extend(reporting_diagnostics(reporting))
+    # After the reporting notes and before the family's, so each kind of note stays together.
+    reporting_gap_records: dict[ReportingWindow, str | None] | None = None
+    if reporting_gap_aware and reporting is not None:
+        reporting_window_ids = _reporting_window_gap_ids(reporting, options)
+        reporting_gap_records = {
+            window: response_gap_tracking.get(gap_id)
+            for window, gap_id in reporting_window_ids.items()
+        }
+        diagnostics.extend(
+            _reporting_gap_divergences(
+                reporting,
+                reporting_window_ids,
+                response_gap_tracking,
+                response_gap_labels,
+                observations,
+            )
+        )
     if response_gap_history is not None:
         diagnostics.extend(
             _response_gap_divergences(
@@ -638,6 +682,7 @@ def compile_record_set(
         change_gaps=tuple(sorted(set(change_gap_tracking.values()))),
         change_gap_records=change_gap_records,
         reporting=reporting,
+        reporting_gap_records=reporting_gap_records,
     )
 
 
@@ -1950,6 +1995,24 @@ def _records_carry(count: int) -> str:
 # *--- Reporting ---*
 
 
+def derive_report_reporting(
+    log: ReportingLog, profile: CertificationProfile, as_of: datetime
+) -> ReportingResult:
+    """Derive the reporting block a report of this log carries, as the report derives it.
+
+    `cases response-gaps --reporting` records the lapsed windows of exactly this projection
+    (ADR 0020, section of 2026-11-28): the policy the profile selects from the pinned dataset and
+    the same `reporting_rule_unavailable` refusal when it lacks a reporting rule.
+    """
+
+    if not isinstance(log, ReportingLog):
+        raise TypeError("log must be a ReportingLog")
+    if not isinstance(profile, CertificationProfile):
+        raise TypeError("profile must be a CertificationProfile")
+    require_aware(as_of, "as_of")
+    return _reporting(log, select_policy(load_bundled_rule_source_snapshot(), profile), as_of)
+
+
 def _reporting(log: ReportingLog, policy: SelectedPolicy, as_of: datetime) -> ReportingResult:
     """Return the reporting projection, or stop the run when the policy lacks a reporting rule.
 
@@ -2031,6 +2094,156 @@ def reporting_diagnostics(reporting: ReportingResult) -> list[ReportDiagnostic]:
     return notes
 
 
+def _reporting_window_gap_ids(
+    reporting: ReportingResult, options: ReportOptions
+) -> dict[ReportingWindow, str]:
+    """Return the id of each lapsed window's record, rebuilt from the window alone.
+
+    The id depends only on the rule and the cycle's two instants, never on the ingest time or
+    the log's digest, so rebuilding the record here names the one the store holds.
+    """
+
+    return {
+        window: reporting_lapse_observation(
+            window, log=reporting.log, ingested_at=options.as_of
+        ).observation_id
+        for window in reporting.windows
+    }
+
+
+def _reporting_gap_divergences(
+    reporting: ReportingResult,
+    window_ids: Mapping[ReportingWindow, str],
+    gap_tracking: Mapping[str, str],
+    gap_labels: Mapping[str, str],
+    observations: Sequence[Observation],
+) -> list[ReportDiagnostic]:
+    """Name each lapsed window no record carries, then each recorded lapse no window matches.
+
+    The twin of `_coverage_gap_divergences` (ADR 0020, section of 2026-11-28; PR 4 plan D9),
+    with the family's three codes and none of its per-kind functions. A recorded lapse is read
+    on its own window, `(anchorAt, dueAt]` from its record (ADR 0015 Decision 40): it is
+    `response_gap_contradicted` when the log given to this run declares a delivery of its rule
+    inside that window, else `response_gap_unmatched`. One whose due instant is at or after the
+    run's as-of is not read, since no run at that as-of could derive it. One case holds one
+    lapsed cycle (ruling R1 1a), so no note is read against another.
+    """
+
+    notes: list[ReportDiagnostic] = []
+    for window, gap_id in window_ids.items():
+        if gap_id in gap_tracking:
+            continue
+        notes.append(
+            ReportDiagnostic(
+                level=DiagnosticLevel.INFO,
+                code="response_gap_unrecorded",
+                message=(
+                    f"the {window.rule_id} reporting cycle from {iso(window.anchor_at)} fell due "
+                    f"{iso(window.due_at)} with no delivery declared by then, and history records "
+                    "no response gap for it, so no case in this report carries it; cases "
+                    "response-gaps with this run's reporting log, as-of, class and calendar zone "
+                    "records it"
+                ),
+                location=f"{reporting.log.name} {window.rule_id}",
+            )
+        )
+    derived = set(window_ids.values())
+    underived = sorted(
+        (
+            item
+            for item in observations
+            if item.origin is ObservationOrigin.SYSTEM
+            and item.source_type == REPORTING_LAPSE_SOURCE_TYPE
+            and item.observation_id in gap_tracking
+            and item.observation_id not in derived
+        ),
+        key=_reporting_lapse_order,
+    )
+    for item in underived:
+        due_at = item.observed_at
+        if due_at is None:  # pragma: no cover - a reporting lapse is observed at its due instant
+            raise AssertionError("a reporting lapse is observed at its due instant")
+        if due_at >= reporting.as_of:
+            continue
+        rule_id = item.metadata_value("reporting.rule")
+        anchor_text = item.metadata_value("reporting.anchorAt")
+        due_text = item.metadata_value("reporting.dueAt")
+        described = (
+            f"{gap_labels[item.observation_id]} carries the recorded response gap of the "
+            f"{rule_id} reporting cycle from {anchor_text} that fell due {due_text}"
+        )
+        # Rule, anchor and due instant, as the record's id is: two anchors of one rule can fall
+        # due at one instant (month-end clamping), so the due instant alone is not enough.
+        location = f"{item.source_record_id} {rule_id} {anchor_text} {due_text}"
+        delivery = _reporting_disproof(item, reporting)
+        if delivery is None:
+            notes.append(
+                ReportDiagnostic(
+                    level=DiagnosticLevel.INFO,
+                    code="response_gap_unmatched",
+                    message=(
+                        f"{described}, and this run derives no such cycle and the reporting log "
+                        f"given to it declares no delivery of {rule_id} inside it, so the log, "
+                        "class or calendar zone of this run may differ from the run that "
+                        "recorded it; the gap stays recorded"
+                    ),
+                    location=location,
+                )
+            )
+            continue
+        notes.append(
+            ReportDiagnostic(
+                level=DiagnosticLevel.INFO,
+                code="response_gap_contradicted",
+                message=(
+                    f"{described}, but the reporting log given to this run declares a delivery "
+                    f"of {rule_id} at {iso(delivery.delivered_at)}, inside that cycle, so this "
+                    "run derives no such cycle; the store holds no record of that log or of when "
+                    "the delivery was added to it, so whether it was made in time is the "
+                    "operator's to state in an evaluation, and the gap stays recorded"
+                ),
+                location=location,
+            )
+        )
+    return notes
+
+
+def _reporting_disproof(record: Observation, reporting: ReportingResult) -> Delivery | None:
+    """Return the earliest delivery the run's log declares inside a recorded lapse's window.
+
+    The window is `(anchorAt, dueAt]` from the record's own metadata, which the reader holds to
+    its head and its due instant to the instant it is observed at. Only a record due before the
+    run's as-of is read, so no delivery after the as-of, which the walk never uses, is named.
+    """
+
+    due_at = record.observed_at
+    declared = reporting.log.rule_for(record.metadata_value("reporting.rule"))
+    if declared is None or due_at is None:
+        return None
+    anchor_at = datetime.fromisoformat(record.metadata_value("reporting.anchorAt"))
+    inside = [item for item in declared.deliveries if anchor_at < item.delivered_at <= due_at]
+    return min(inside, key=lambda item: item.delivered_at, default=None)
+
+
+def _reporting_lapse_order(record: Observation) -> tuple[str, datetime, datetime, str]:
+    """Order recorded reporting lapses as their windows are ordered: by rule, then due instant.
+
+    Two anchors of one rule can fall due at one instant (month-end clamping), so the anchor
+    breaks that tie before the id, and the order never rests on a hash.
+    """
+
+    due_at = record.observed_at
+    if due_at is None:  # pragma: no cover - a reporting lapse is observed at its due instant
+        raise AssertionError("a reporting lapse is observed at its due instant")
+    anchor_at = datetime.fromisoformat(record.metadata_value("reporting.anchorAt"))
+    return (
+        record.metadata_value("reporting.rule"),
+        due_at.astimezone(UTC),
+        anchor_at,
+        record.observation_id,
+    )
+
+
 # *--- Response Gaps ---*
 
 
@@ -2106,7 +2319,7 @@ def _response_gap_divergences(
             item
             for item in observations
             if item.origin is ObservationOrigin.SYSTEM
-            and item.source_type in _RESPONSE_GAP_SOURCE_TYPES
+            and item.source_type in _FAMILY_RESPONSE_GAP_SOURCE_TYPES
             and item.observation_id in gap_tracking
         ),
         key=_response_gap_order,
@@ -2202,6 +2415,9 @@ def _underived_standing(
                 f"{coverage_label(gap.resource)} was detected earlier, at {iso(rebuilt_at)}",
             )
         return ("stands", "")
+    # The family pass reads its three kinds only, so any other type is a caller's error.
+    if gap.source_type != ATTESTATION_LAPSE_SOURCE_TYPE:  # pragma: no cover
+        raise AssertionError(f"the family pass reads no {gap.source_type!r} record")
     disproof = lapse_disproof(gap, history)
     if disproof is not None:
         observation_id, seen = disproof
@@ -2279,7 +2495,7 @@ def _unrecorded_response_gap(gap: Observation) -> ReportDiagnostic:
             "it, so no case in this report carries it; cases response-gaps with this run's as-of "
             "records it"
         )
-    else:
+    elif gap.source_type == ATTESTATION_LAPSE_SOURCE_TYPE:
         tracking_id = gap.metadata_value("attestation.caseTrackingId")
         message = (
             f"{tracking_id} had no detection time from any source when its "
@@ -2289,6 +2505,8 @@ def _unrecorded_response_gap(gap: Observation) -> ReportDiagnostic:
             "response gap for it, so no case in this report carries it; cases response-gaps "
             "with this run's as-of, class and calendar zone records it"
         )
+    else:  # pragma: no cover - the family derives its three kinds only
+        raise AssertionError(f"the family pass derives no {gap.source_type!r} record")
     return ReportDiagnostic(
         level=DiagnosticLevel.INFO,
         code="response_gap_unrecorded",
@@ -2363,6 +2581,8 @@ def _response_gap_text(gap: Observation) -> str:
             f"N{gap.metadata_value('plan.targetRating')} by "
             f"{gap.metadata_value('plan.estimatedAt')}"
         )
+    if gap.source_type != ATTESTATION_LAPSE_SOURCE_TYPE:  # pragma: no cover
+        raise AssertionError(f"the family pass names no {gap.source_type!r} record")
     return (
         f"of {gap.metadata_value('attestation.caseTrackingId')}'s "
         f"{gap.metadata_value('attestation.rule')} window from "
@@ -2772,4 +2992,5 @@ __all__ = [
     "derive_changes_from_artifacts",
     "derive_request_changes",
     "derive_report_coverage",
+    "derive_report_reporting",
 ]

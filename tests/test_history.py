@@ -2771,6 +2771,7 @@ class FoldContractSweepTests(unittest.TestCase):
                 "change.gap_recorded",
                 "response_gap.recorded",
                 "response_gap.plan_lapsed",
+                "response_gap.reporting_lapsed",
             ):
                 continue
             self.fold(event_type, GOOD_PAYLOADS[event_type])

@@ -69,13 +69,20 @@ from complyroll.models import (
     Observation,
     ObservationOrigin,
 )
-from complyroll.policy import CertificationProfile
+from complyroll.policy import (
+    CertificationClass,
+    CertificationProfile,
+    load_bundled_rule_source_snapshot,
+    select_policy,
+)
 from complyroll.reports.change_gaps import change_gap_observations
 from complyroll.reports.changes import ChangeProjection, StoredChangeSet
 from complyroll.reports.changes_input import Change, ChangeSet
 from complyroll.reports.checks import (
+    CLOCK_OUT_OF_RANGE,
     TRACKING_ID_COLLISION,
     clock_problem,
+    detection_clock_message,
     observation_clock_message,
     published_tracking_id,
     system_record_kind,
@@ -91,10 +98,18 @@ from complyroll.reports.records import (
     coverage_diagnostics,
     derive_report_changes,
     derive_report_coverage,
+    derive_report_reporting,
     derive_report_response_gaps,
+    reporting_diagnostics,
 )
 from complyroll.reports.replay import case_evaluations
-from complyroll.reports.response_gaps import RECURRENCE_SOURCE_TYPE, recurrence_slot
+from complyroll.reports.reporting_input import ReportingLog
+from complyroll.reports.response_gaps import (
+    RECURRENCE_SOURCE_TYPE,
+    REPORTING_LAPSE_SOURCE_TYPE,
+    recurrence_slot,
+    reporting_lapse_observations,
+)
 from complyroll.store import EventRecord
 from complyroll.store.sqlite import shown
 
@@ -260,13 +275,16 @@ class ResponseGapOutcome:
 
     `recorded` is each response gap this call wrote and `already_recorded` each one whose stream
     the store already held, both in derivation order: recurrences by case and then by detection,
-    then lapses by case, then lapsed plans by case and then by planned time. A gap already
-    recorded keeps the payload its stream was first written with, so its entry here is this
-    run's rebuild of it, under the same id.
+    then lapses by case, then lapsed plans by case and then by planned time, then lapsed
+    reporting cycles by rule and then by due instant. A gap already recorded keeps the payload
+    its stream was first written with, so its entry here is this run's rebuild of it, under the
+    same id. `diagnostics` are the notes the reporting derivation raised, which a report given
+    the same log raises too; a run given no reporting log has none (ADR 0020).
     """
 
     recorded: tuple[Observation, ...]
     already_recorded: tuple[Observation, ...]
+    diagnostics: tuple[ReportDiagnostic, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -999,6 +1017,7 @@ def record_response_gaps(
     profile: CertificationProfile,
     as_of: datetime,
     metadata: EventMetadata,
+    reporting: ReportingLog | None = None,
 ) -> ResponseGapOutcome:
     """Record each response gap the store's state shows at `as_of`, once and atomically.
 
@@ -1014,15 +1033,23 @@ def record_response_gaps(
     is recorded only by a run that finds its case untimed, so an attestation made before any run
     prevents it, and a plan only by a run past its planned time that finds it unmet.
 
+    With `reporting`, a declared reporting log, each lapsed reporting cycle the report's own
+    reporting derivation finds at `as_of` is recorded too, after the plan lapses (ADR 0020,
+    section of 2026-11-28). Without it no reporting clock runs and the run is what it was before.
+
     The run is one store transaction, so a later failure rolls it back; a caller that supplies
     the transaction and catches the error owns that rollback.
     """
 
     if not isinstance(profile, CertificationProfile):
         raise TypeError("profile must be a CertificationProfile")
+    if reporting is not None and not isinstance(reporting, ReportingLog):
+        raise TypeError("reporting must be a ReportingLog")
     _require_aware(as_of, "as_of")
     with _transaction_scope(repository):
-        return _record_response_gaps(repository, profile=profile, as_of=as_of, metadata=metadata)
+        return _record_response_gaps(
+            repository, profile=profile, as_of=as_of, metadata=metadata, reporting=reporting
+        )
 
 
 def _record_response_gaps(
@@ -1031,6 +1058,7 @@ def _record_response_gaps(
     profile: CertificationProfile,
     as_of: datetime,
     metadata: EventMetadata,
+    reporting: ReportingLog | None,
 ) -> ResponseGapOutcome:
     """Derive the gaps and write the streams the store lacks, inside the transaction."""
 
@@ -1046,6 +1074,13 @@ def _record_response_gaps(
         as_of,
         evaluations=evaluations,
     )
+    notes: tuple[ReportDiagnostic, ...] = ()
+    if reporting is not None:
+        # The report's own derivation of the same log, so a run records exactly the windows a
+        # report's block lists, and prints the notes that report raises.
+        clocks = derive_report_reporting(reporting, profile, as_of)
+        gaps = (*gaps, *reporting_lapse_observations(clocks, ingested_at=as_of))
+        notes = tuple(reporting_diagnostics(clocks))
     # K1: a failed remediation and resource is recorded once, so a recurrence whose slot a stored
     # record already holds is that record, whatever detection this run finds earliest.
     slots = {
@@ -1081,9 +1116,11 @@ def _record_response_gaps(
             )
         already.append(gap)
     _refuse_response_gap_collisions(observations, recorded, evaluations)
+    _refuse_unusable_response_gap_clocks(recorded, cases)
     for gap in recorded:
         # The head type is the record's kind's: a plan lapse opens with its own head, which
-        # marks the store schema 8 (ADR 0019, section of 2026-11-27).
+        # marks the store schema 8 (ADR 0019, section of 2026-11-27), and a reporting lapse with
+        # its own, which marks 9 (ADR 0020, section of 2026-11-28).
         repository.append_batch(
             response_gap_stream_id_of(gap),
             (
@@ -1094,7 +1131,54 @@ def _record_response_gaps(
             ),
             expected_version=0,
         )
-    return ResponseGapOutcome(recorded=tuple(recorded), already_recorded=tuple(already))
+    return ResponseGapOutcome(
+        recorded=tuple(recorded), already_recorded=tuple(already), diagnostics=notes
+    )
+
+
+def _refuse_unusable_response_gap_clocks(
+    pending: Sequence[Observation], cases: Sequence[CaseState]
+) -> None:
+    """Refuse a run whose new reporting lapse `store verify` could not compute a deadline for.
+
+    A lapsed reporting cycle is detected at its due instant, and `store verify` computes the
+    `VER-TFR-EVU` deadline from that instant under each class of the pinned rules. A lapse whose
+    deadline leaves the years `datetime` holds under any of them, which only a reporting log
+    built by hand can reach, is refused before the first append with the audit's own
+    `clock_out_of_range` text, so a run never writes a lapse its own audit refuses.
+
+    Only reporting lapses are checked. Each is its own group, since its context key holds its
+    rule, anchor and due instant, and a stored record of that group would be this record and so
+    not new; its own instant is therefore the group's clock, exactly as the audit reads it. The
+    three older kinds can join a group the store already holds, whose clock this run does not
+    change, so they are written as they always were.
+    """
+
+    reporting = [item for item in pending if item.source_type == REPORTING_LAPSE_SOURCE_TYPE]
+    if not reporting:
+        return
+    snapshot = load_bundled_rule_source_snapshot()
+    policies = tuple(
+        select_policy(snapshot, CertificationProfile(certification_class=value))
+        for value in CertificationClass
+    )
+    labels = {case.tracking_id: case.label for case in cases}
+    for group in group_open_observations(reporting):
+        clock = group.earliest_observed_at
+        problem = None if clock is None else clock_problem(clock, policies)
+        if clock is None or problem is None:
+            continue
+        label = labels.get(group.tracking_id, group.tracking_id)
+        raise ReportCompileError(
+            (
+                ReportDiagnostic(
+                    level=DiagnosticLevel.ERROR,
+                    code=CLOCK_OUT_OF_RANGE,
+                    message=detection_clock_message(label, clock, problem),
+                    location=group.source_record_id,
+                ),
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)

@@ -661,9 +661,9 @@ and written once in one batch at version 0: a `response_gap.recorded` v1 head an
 
 Every field is required and no other is allowed. At append the repository holds the head to the
 record it heads, and to nothing else: a case's current state moves, so a missing or changed case is
-not a fault. A store that holds a response gap stream is schema version 7, or 8 once it holds a
-lapsed planned response (below), whichever kinds it holds; one that never records a response gap
-stays at its version.
+not a fault. A store that holds a response gap stream is schema version 7, 8 once it holds a
+lapsed planned response, or 9 once it holds a lapsed reporting cycle (both below); one that never
+records a response gap stays at its version.
 
 A lapsed planned response is a record whose current evaluation states a `projectedNextReduction`
 at planned time E to target R, found by a run whose `--as-of` is strictly after E, while its
@@ -700,8 +700,47 @@ type, `response_gap.plan_lapsed` v1, so `response_gap.recorded` keeps its bytes.
 | `estimatedAt` | The planned time, as the record's `plan.estimatedAt` writes it |
 | `targetRating` | The target as an integer from 1 to 5, as `case.evaluated` holds a rating |
 
-A store that holds a `response_gap.plan_lapsed` head is schema version 8, and one that records only
-the two earlier kinds stays at 7.
+A `response_gap.plan_lapsed` head needs a store marked at least schema version 8: the append that
+writes it raises a lower marker to 8 and leaves a higher one as it is, and a store that records
+only the two earlier kinds needs no more than 7.
+
+A lapsed reporting cycle is a window of the reporting block below: a cycle of `VER-TFR-MHR` or
+`VER-TFR-MRH` that fell due with no delivery declared by then, whether a late delivery resumed it
+or it is still open (ADR 0020, section of 2026-11-28). Only `cases response-gaps --reporting FILE`
+records one, and only in a store. Each missed cycle is its own record and case, and a SHOULD
+cycle records as a MUST one does, with its force in the metadata.
+
+| Recipe input | Value |
+|---|---|
+| `source_type` | `complyroll.reporting-cycle` |
+| `source_tool` | `complyroll` |
+| `parser_name`, `parser_version` | `complyroll.reporting-cycle`, `1` |
+| `source_record_id` | `reporting-lapse` |
+| `resource_type`, `resource_id` | `logical`, `reporting/<rule id>` |
+| `context_key` | `<rule id>:cycle:<anchor instant>:<due instant>` |
+| `observed_at` | The due instant D, in UTC |
+
+Its metadata always carries `reporting.rule`, `reporting.force`, `reporting.anchor` (`declared` or
+`delivery`), `reporting.anchorAt`, `reporting.dueAt` and `reporting.logSha256`, and its one
+evidence id is `sha256:<log digest>`. The anchoring delivery's reference and the log's name are
+not recorded. The id moves with the rule and the two instants only, so the same cycle after a late
+delivery is the same record, and the first recorded payload stands after an edited log. It is
+ingested at the recording run's `--as-of`, so strictly after D. Its stream opens with a third head
+type, `response_gap.reporting_lapsed` v1.
+
+| `response_gap.reporting_lapsed` field | Purpose |
+|---|---|
+| `rule` | `VER-TFR-MHR` or `VER-TFR-MRH` |
+| `contextKey` | The record's context key |
+| `dueAt` | The due instant, as the record's `reporting.dueAt` writes it |
+| `anchor` | `declared` or `delivery` |
+| `anchorAt` | The anchor instant, as the record's `reporting.anchorAt` writes it |
+| `logSha256` | The digest of the log that recorded it, sixty-four lowercase hex digits |
+
+A `response_gap.reporting_lapsed` head needs a store marked schema version 9: the append that
+writes the first one raises the marker to 9 from whatever lower version it was at, writing every
+migration record in between. An append of an earlier kind never raises the marker past what its
+own head needs.
 
 ## Reporting log and reporting clocks
 
@@ -757,8 +796,14 @@ bytes are unchanged. The block names the log (`log`: `name`, `sha256`, `sizeByte
 Each cycle anchors on the actual delivery that closed the one before, never on the missed due date
 (ADR 0007 Decision 6), so a long lapse is one window. A delivery exactly at its cycle's due instant
 is on time, and one exactly at as-of counts. A lapsed reporting cycle is a response process failure
-(`VDR-CSO-FAV`); every report warns about an open one with `reporting_cycle_lapsed`, and no case is
-recorded for it yet.
+(`VDR-CSO-FAV`); every report warns about an open one with `reporting_cycle_lapsed`, and `cases
+response-gaps --reporting FILE` records each lapsed window as a system observation (above), whose
+case the next `cases correlate` opens.
+
+A report from a store that holds a lapsed reporting cycle, given a log, is reporting-gap aware:
+each window also carries `recorded` and `trackingId`, `true` and the tracking id of the record
+that carries it, or `false` and null. Every other run, the stateless path included, writes the
+windows without them.
 
 ## Report extension (x-complyroll)
 

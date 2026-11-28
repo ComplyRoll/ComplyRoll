@@ -165,9 +165,13 @@ publishes it. The response action it reads is the evaluation's planned and compl
 the official Common Definitions fields; the action's kind, owner and evidence are not carried. The
 `VER-TFR-MHR` and `VER-TFR-MRH` recurrence clocks are published from a declared reporting log
 (ADR 0020): a lapsed reporting cycle is a response process failure by the dataset's definition of
-"Vulnerability Response", and every report warns about an open one, but it is not yet recorded as
-a case. A recorded response gap is evidence that the provider's process failed and was noticed,
-not a determination that the provider meets `VDR-CSO-FAV`. Stale coverage and missing resources
+"Vulnerability Response", and every report warns about an open one.
+`cases response-gaps --reporting FILE` records each lapsed cycle of either rule as a system
+record in a store, with the force the dataset gives the rule, and `cases correlate` then opens
+its case (ADR 0020, section of 2026-11-28); it is the operator's log that states the deliveries,
+so the record is only as true as the log. A recorded response gap is evidence that the provider's
+process failed and was noticed, not a determination that the provider meets `VDR-CSO-FAV`. Stale
+coverage and missing resources
 are measured by the coverage and freshness checks below, and become cases when the operator asks
 for them. A clean SARIF run is
 evidence, as a PASS observation of its scope (ADR 0015 decision 1). Some detection failures still

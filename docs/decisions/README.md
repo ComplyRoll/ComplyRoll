@@ -85,4 +85,6 @@ read a record's amendments before relying on it.
   reporting log is a per-run report input on both paths, read by digest, whose deliveries anchor
   the `VER-TFR-MHR` and `VER-TFR-MRH` clocks from the pinned dataset, following the same rule as
   coverage's walk; every report publishes both clocks and each lapsed cycle and warns about an
-  open one, with no store change.
+  open one, with no store change. Its section of 2026-11-28 records each lapsed cycle as the
+  fourth response gap kind: `cases response-gaps --reporting FILE` records it in a schema 9 store,
+  one case per cycle, and a report from that store given a log says which windows are recorded.

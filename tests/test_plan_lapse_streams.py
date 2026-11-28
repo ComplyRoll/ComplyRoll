@@ -127,10 +127,19 @@ class PlanLapseIdentityConstantTests(unittest.TestCase):
 
     def test_the_head_is_a_second_type_on_the_same_stream_kind(self) -> None:
         self.assertEqual(RESPONSE_GAP_PLAN_LAPSED, "response_gap.plan_lapsed")
-        self.assertEqual(RESPONSE_GAP_HEAD_TYPES, (RESPONSE_GAP_RECORDED, RESPONSE_GAP_PLAN_LAPSED))
+        # The third head, `response_gap.reporting_lapsed`, came after it (ADR 0020).
+        self.assertEqual(
+            RESPONSE_GAP_HEAD_TYPES,
+            (RESPONSE_GAP_RECORDED, RESPONSE_GAP_PLAN_LAPSED, "response_gap.reporting_lapsed"),
+        )
         self.assertEqual(
             RESPONSE_GAP_STREAM_EVENT_TYPES,
-            {RESPONSE_GAP_RECORDED, RESPONSE_GAP_PLAN_LAPSED, "observation.recorded"},
+            {
+                RESPONSE_GAP_RECORDED,
+                RESPONSE_GAP_PLAN_LAPSED,
+                "response_gap.reporting_lapsed",
+                "observation.recorded",
+            },
         )
         self.assertEqual(
             response_gap_stream_id_of(plan_record()), f"response-gap/{plan_record().fingerprint}"
@@ -424,8 +433,14 @@ class PlanLapseAppendTests(StoreCase):
         self.assertIn("not a correlation tracking id", problem[1])
 
     def test_only_a_response_gap_record_names_a_stream(self) -> None:
-        with self.assertRaisesRegex(ValueError, "'complyroll.response-plan' names a response gap"):
+        with self.assertRaises(ValueError) as caught:
             response_gap_stream_id_of(fail("lab-01", NOW))
+        self.assertEqual(
+            str(caught.exception),
+            "only a system record of source type 'complyroll.recurrence', "
+            "'complyroll.attestation', 'complyroll.response-plan' or "
+            "'complyroll.reporting-cycle' names a response gap stream",
+        )
 
 
 # *--- Schema ---*
@@ -435,7 +450,9 @@ class PlanLapseSchemaTests(StoreCase):
     """A store that records a plan lapse is schema 8; one that records only PR 1's stays at 7."""
 
     def test_this_build_opens_schema_8(self) -> None:
-        self.assertEqual(SUPPORTED_SCHEMA_VERSION, RESPONSE_GAP_PLAN_SCHEMA_VERSION)
+        # Schema 8 is still the plan lapse head's; this build opens up to 9 (ADR 0020).
+        self.assertEqual(RESPONSE_GAP_PLAN_SCHEMA_VERSION, 8)
+        self.assertEqual(SUPPORTED_SCHEMA_VERSION, 9)
         self.assertEqual(sqlite_module._MIGRATION_DESCRIPTIONS[8], EIGHTH[1])
 
     def test_a_schema_7_build_refuses_a_store_holding_a_plan_lapse(self) -> None:
@@ -494,8 +511,9 @@ class PlanLapseAuditTests(StoreCase):
         self.refused("responsegap_incomplete")
         (fault,) = [f for f in audit_history(self.repository) if f.code == "responsegap_incomplete"]
         self.assertIn(
-            "holds one response_gap.recorded or response_gap.plan_lapsed head and one "
-            "observation, found 1 head(s) and 0 observation(s)",
+            "holds one response_gap.recorded, response_gap.plan_lapsed or "
+            "response_gap.reporting_lapsed head and one observation, found 1 head(s) and 0 "
+            "observation(s)",
             fault.message,
         )
 

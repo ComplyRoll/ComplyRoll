@@ -36,6 +36,8 @@ from complyroll.events import (
     RESPONSE_GAP_PLAN_LAPSED,
     RESPONSE_GAP_PLAN_SCHEMA_VERSION,
     RESPONSE_GAP_RECORDED,
+    RESPONSE_GAP_REPORTING_LAPSED,
+    RESPONSE_GAP_REPORTING_SCHEMA_VERSION,
     RESPONSE_GAP_STREAM_SCHEMA_VERSION,
     EventContractError,
     EventRepository,
@@ -795,21 +797,22 @@ def audit_history(repository: EventRepository) -> tuple[HistoryFault, ...]:
     Response gap streams (ADR 0019) have five of their own, the mirror of a coverage stream's:
 
     - `responsegap_incomplete` and `responsegap_overfull`: a response gap stream that is not
-      exactly one head, `response_gap.recorded` or `response_gap.plan_lapsed`, and one
-      observation.
+      exactly one head, `response_gap.recorded`, `response_gap.plan_lapsed` or
+      `response_gap.reporting_lapsed`, and one observation.
     - `responsegap_stream_mismatch`: a response gap stream id that names no fingerprint, a
       record whose fingerprint is not the one its stream id names, or a stream that does not
       open with its head.
     - `responsegap_identity_breach`: an observation on a response gap stream that is not a
-      recurrence, lapsed attestation or lapsed planned response record (origin, source type,
-      tool, parser, record id, derived id, disposition, severity, identifiers, description,
-      title, evidence id), whose metadata is not exactly its kind's keys with the values its
-      writer records, or whose head is not its kind's type or names another kind, case, context
-      key, instant or rating than its record. The head is held to its own record alone, never
-      to the case it names.
-    - `responsegap_schema_unmarked`: a response gap stream in a store below schema 7, or a
-      `response_gap.plan_lapsed` head in a store below schema 8, which a build that predates it
-      would open and misread.
+      recurrence, lapsed attestation, lapsed planned response or lapsed reporting cycle record
+      (origin, source type, tool, parser, record id, derived id, disposition, severity,
+      identifiers, description, title, evidence id), whose metadata is not exactly its kind's
+      keys with the values its writer records, or whose head is not its kind's type or names
+      another kind, case, rule, context key, instant, rating, anchor or digest than its record.
+      The head is held to its own record alone, never to the case it names.
+    - `responsegap_schema_unmarked`: a response gap stream in a store below schema 7, a
+      `response_gap.plan_lapsed` head in a store below schema 8, or a
+      `response_gap.reporting_lapsed` head in a store below schema 9, which a build that
+      predates it would open and misread.
 
     One fault names a case a report cannot carry:
 
@@ -890,8 +893,10 @@ def audit_history(repository: EventRepository) -> tuple[HistoryFault, ...]:
     response_gap_shapes: dict[str, list[int]] = {}
     response_gap_openers: dict[str, EventRecord] = {}
     response_gap_pairs: dict[str, dict[str, EventRecord]] = {}
-    # Every response gap stream holding a plan lapse head, which needs schema 8.
+    # Every response gap stream holding a plan lapse head, which needs schema 8, and every one
+    # holding a reporting lapse head, which needs schema 9.
     response_gap_plans: set[str] = set()
+    response_gap_reportings: set[str] = set()
     # Every case stream seen so far, so one whose id names no tracking id is named once.
     case_streams: set[str] = set()
     # Per case stream: its first event, every `case.created` after it, whether it records an
@@ -967,6 +972,8 @@ def audit_history(repository: EventRepository) -> tuple[HistoryFault, ...]:
                 shape[1] += 1
                 if record.event_type == RESPONSE_GAP_PLAN_LAPSED:
                     response_gap_plans.add(record.stream_id)
+                if record.event_type == RESPONSE_GAP_REPORTING_LAPSED:
+                    response_gap_reportings.add(record.stream_id)
             elif record.event_type == OBSERVATION_RECORDED:
                 shape[2] += 1
             if record.event_type in (*RESPONSE_GAP_HEAD_TYPES, OBSERVATION_RECORDED):
@@ -1054,7 +1061,11 @@ def audit_history(repository: EventRepository) -> tuple[HistoryFault, ...]:
                 None if problem is not None else response_gap_pairs.get(stream_id, {}),
             )
         )
-    faults.extend(_response_gap_schema_faults(repository, response_gap_shapes, response_gap_plans))
+    faults.extend(
+        _response_gap_schema_faults(
+            repository, response_gap_shapes, response_gap_plans, response_gap_reportings
+        )
+    )
     faults.extend(_case_shape_faults(case_openers, case_recreations))
     faults.extend(_disposition_faults(dispositions, evaluated))
     for stream_id, (sequence, count) in declared.items():
@@ -1615,8 +1626,9 @@ class _ResponseGapStreamView:
 def _read_response_gap_streams(repository: EventRepository) -> tuple[_ResponseGapStreamView, ...]:
     """Read every response gap stream back, in the order the streams were opened (ADR 0019).
 
-    A response gap stream is one `response_gap.recorded` head and the one record it names,
-    written whole and once, so the reader refuses what the audit names, with the audit's
+    A response gap stream is one head, `response_gap.recorded`, `response_gap.plan_lapsed` or
+    `response_gap.reporting_lapsed`, and the one record it names, written whole and once, so the
+    reader refuses what the audit names, with the audit's
     message, as `_read_change_gap_streams` does: an event no response gap stream carries, read
     by its stream kind before its type, a contract-invalid event, a record its stream does not
     name, a missing half, a second head or record, a record ahead of its head, and a head and a
@@ -1757,6 +1769,7 @@ _ARTIFACT_EVENT_NAMES: Final[dict[str, str]] = {
     ARTIFACT_INGESTED: "artifact record",
     RESPONSE_GAP_RECORDED: "response gap head",
     RESPONSE_GAP_PLAN_LAPSED: "planned response gap head",
+    RESPONSE_GAP_REPORTING_LAPSED: "reporting response gap head",
     CHANGE_GAP_RECORDED: "change gap head",
     CHANGE_RECORDED: "change record",
     COVERAGE_RECORDED: "coverage record",
@@ -2597,17 +2610,16 @@ def _response_gap_stream_problem(
 ) -> tuple[str, str] | None:
     """Return the fault code and message for a response gap stream that is not whole, else None.
 
-    A response gap stream is one head, `response_gap.recorded` or `response_gap.plan_lapsed`,
-    and the one record it names, written once as one batch (ADR 0019), so the shape is the
-    declaration, as it is for a change gap stream: a second head or record is overfull, and a
-    missing half is incomplete. Heads of either type count together.
+    A response gap stream is one head, `response_gap.recorded`, `response_gap.plan_lapsed` or
+    `response_gap.reporting_lapsed`, and the one record it names, written once as one batch
+    (ADR 0019), so the shape is the declaration, as it is for a change gap stream: a second
+    head or record is overfull, and a missing half is incomplete. Heads of any type count
+    together.
     """
 
     found = f"found {heads} head(s) and {observations} observation(s)"
-    holds = (
-        f"a response gap stream holds one {RESPONSE_GAP_RECORDED} or {RESPONSE_GAP_PLAN_LAPSED} "
-        f"head and one observation, {found}"
-    )
+    heads_text = f"{', '.join(RESPONSE_GAP_HEAD_TYPES[:-1])} or {RESPONSE_GAP_HEAD_TYPES[-1]}"
+    holds = f"a response gap stream holds one {heads_text} head and one observation, {found}"
     if heads > 1 or observations > 1:
         return ("responsegap_overfull", f"response gap stream {stream_id!r} is overfull: {holds}")
     if heads < 1 or observations < 1:
@@ -2663,6 +2675,7 @@ def _response_gap_schema_faults(
     repository: EventRepository,
     response_gap_streams: Mapping[str, Sequence[int]],
     plans: Collection[str],
+    reportings: Collection[str],
 ) -> tuple[HistoryFault, ...]:
     """Report response gap streams in a store that never marked itself for them (ADR 0019).
 
@@ -2670,15 +2683,32 @@ def _response_gap_schema_faults(
     below 7 holding a response gap stream was written past the repository, and a build that
     predates response gap streams would open it and misread them instead of refusing it. A plan
     lapse head needs schema 8 the same way, as a hold needs 3: a build that reads the two earlier
-    kinds and predates it would read one as a damaged log. One fault names the store's
-    condition once: at the first plan lapse stream's first event when the store is below 8 and
-    holds one, else at the first response gap stream's first event when the store is below 7.
-    `plans` names every response gap stream carrying a `response_gap.plan_lapsed` head.
+    kinds and predates it would read one as a damaged log; a reporting lapse head needs 9 (ADR
+    0020). One fault names the store's condition once: at the first reporting lapse stream's
+    first event when the store is below 9 and holds one, else at the first plan lapse stream's
+    when it is below 8 and holds one, else at the first response gap stream's when it is below
+    7. `plans` names every response gap stream carrying a `response_gap.plan_lapsed` head, and
+    `reportings` every one carrying a `response_gap.reporting_lapsed` head.
     """
 
     if not response_gap_streams:
         return ()
     version = repository.store.schema_version
+    reported = [item for item in response_gap_streams.items() if item[0] in reportings]
+    if reported and version < RESPONSE_GAP_REPORTING_SCHEMA_VERSION:
+        stream_id, shape = min(reported, key=lambda item: item[1][0])
+        return (
+            HistoryFault(
+                sequence=shape[0],
+                code="responsegap_schema_unmarked",
+                message=(
+                    f"response gap stream {stream_id!r} holds a {RESPONSE_GAP_REPORTING_LAPSED} "
+                    f"in a store at schema {version}; a store holding a reporting lapse head is "
+                    f"marked schema {RESPONSE_GAP_REPORTING_SCHEMA_VERSION}, so a build that "
+                    "cannot read it refuses it rather than misreading it"
+                ),
+            ),
+        )
     planned = [item for item in response_gap_streams.items() if item[0] in plans]
     if planned and version < RESPONSE_GAP_PLAN_SCHEMA_VERSION:
         stream_id, shape = min(planned, key=lambda item: item[1][0])

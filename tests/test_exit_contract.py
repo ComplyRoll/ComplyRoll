@@ -114,6 +114,7 @@ STORE_GOLDENS = {
     "vdt-changes-replay",
     "historical-response-gaps",
     "historical-planned-response",
+    "historical-reporting-lapse",
 }
 #: Each stateless report command's golden run, whose artifacts are argv[2:5].
 COMMANDS = (

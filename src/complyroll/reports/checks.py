@@ -27,6 +27,7 @@ from .response_gaps import (
     ATTESTATION_LAPSE_SOURCE_TYPE,
     PLAN_LAPSE_SOURCE_TYPE,
     RECURRENCE_SOURCE_TYPE,
+    REPORTING_LAPSE_SOURCE_TYPE,
 )
 
 # *--- Configuration ---*
@@ -46,6 +47,7 @@ _SYSTEM_RECORD_KINDS = {
     RECURRENCE_SOURCE_TYPE: "remediation recurrence",
     ATTESTATION_LAPSE_SOURCE_TYPE: "lapsed attestation",
     PLAN_LAPSE_SOURCE_TYPE: "lapsed planned response",
+    REPORTING_LAPSE_SOURCE_TYPE: "lapsed reporting cycle",
 }
 
 
@@ -252,6 +254,10 @@ _SYSTEM_ORDER_REMEDIES = {
     PLAN_LAPSE_SOURCE_TYPE: (
         "a lapsed planned response is detected when its planned time passed, so evaluate it at "
         "or after that instant, or correct completedAt"
+    ),
+    REPORTING_LAPSE_SOURCE_TYPE: (
+        "a lapsed reporting cycle is detected when its cycle fell due, so evaluate it at or "
+        "after that instant, or correct completedAt"
     ),
 }
 

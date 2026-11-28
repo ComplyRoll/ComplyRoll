@@ -292,7 +292,9 @@ def common_extension(
     # Only a run given a reporting log carries the key, so a run without one moves no byte
     # (ADR 0020).
     if metadata.reporting is not None:
-        extension["reporting"] = metadata.reporting.to_dict()
+        extension["reporting"] = metadata.reporting.to_dict(
+            gap_records=metadata.reporting_gap_records
+        )
     return extension
 
 

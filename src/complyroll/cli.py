@@ -88,6 +88,7 @@ from .reports.response_gaps import (
     ATTESTATION_LAPSE_SOURCE_TYPE,
     PLAN_LAPSE_SOURCE_TYPE,
     RECURRENCE_SOURCE_TYPE,
+    REPORTING_LAPSE_SOURCE_TYPE,
     RESPONSE_GAP_RULE,
 )
 from .schemas import (
@@ -154,8 +155,8 @@ CASE_COLUMNS: tuple[tuple[str, bool], ...] = (
 #: case).
 GAP_CONTEXT_COLUMN: tuple[str, bool] = ("CONTEXT KEY", False)
 #: The reserved source types whose cases the listing names by context key: a coverage gap
-#: (ADR 0015), a change detection gap (ADR 0018), and the three response gaps (ADR 0019), each
-#: matched by the full triple.
+#: (ADR 0015), a change detection gap (ADR 0018), and the four response gaps (ADR 0019, ADR
+#: 0020), each matched by the full triple.
 _GAP_CASE_SOURCE_TYPES = frozenset(
     {
         COVERAGE_GAP_SOURCE_TYPE,
@@ -163,6 +164,7 @@ _GAP_CASE_SOURCE_TYPES = frozenset(
         RECURRENCE_SOURCE_TYPE,
         ATTESTATION_LAPSE_SOURCE_TYPE,
         PLAN_LAPSE_SOURCE_TYPE,
+        REPORTING_LAPSE_SOURCE_TYPE,
     }
 )
 
@@ -410,9 +412,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     response_gaps_help = (
         "record each remediation a later open observation contradicts, each case whose "
-        "detection time was not attested within its evaluation window, and each planned "
-        "reduction not recorded by its planned time, as a VDR-CSO-FAV system record; exits 3 "
-        "when one is recorded"
+        "detection time was not attested within its evaluation window, each planned reduction "
+        "not recorded by its planned time, and with --reporting each reporting cycle that fell "
+        "due with no delivery declared, as a VDR-CSO-FAV system record; exits 3 when one is "
+        "recorded"
     )
     response_gaps = case_commands.add_parser(
         "response-gaps", help=response_gaps_help, description=response_gaps_help
@@ -423,15 +426,18 @@ def build_parser() -> argparse.ArgumentParser:
         dest="certification_class",
         required=True,
         choices=[item.value for item in CertificationClass],
-        help="certification class whose VER-TFR-EVU window a lapse is read against",
+        help=(
+            "certification class whose VER-TFR-EVU window a lapse is read against, and whose "
+            "reporting cadence a reporting cycle runs on"
+        ),
     )
     response_gaps.add_argument(
         "--as-of",
         required=True,
         metavar="RFC3339",
         help=(
-            "instant the windows are closed and the plans are read against, and each record's "
-            "ingestion time"
+            "instant the windows are closed and the plans and reporting cycles are read "
+            "against, and each record's ingestion time"
         ),
     )
     response_gaps.add_argument(
@@ -439,6 +445,16 @@ def build_parser() -> argparse.ArgumentParser:
         default="UTC",
         metavar="NAME",
         help="IANA calendar used for month and year arithmetic (default: UTC)",
+    )
+    # Appends for the reason a report's `--reporting` does: a second log is refused, not kept.
+    response_gaps.add_argument(
+        "--reporting",
+        action="append",
+        metavar="FILE",
+        help=(
+            "declared reporting log JSON whose lapsed VER-TFR-MHR and VER-TFR-MRH cycles are "
+            "recorded too (read locally, never stored)"
+        ),
     )
     _add_actor_option(response_gaps)
 
@@ -1362,6 +1378,13 @@ def _run_cases_changes(args: argparse.Namespace) -> int:
 def _run_cases_response_gaps(args: argparse.Namespace) -> int:
     stderr = sys.stderr
     database = Path(args.db)
+    reporting_paths = [Path(item) for item in (args.reporting or ())]
+    if len(reporting_paths) > 1:
+        return _fail(
+            stderr,
+            "invalid_option",
+            f"cases response-gaps takes one --reporting file, not {len(reporting_paths)}",
+        )
     missing = _refuse_missing_store(stderr, database)
     if missing is not None:
         return missing
@@ -1370,6 +1393,7 @@ def _run_cases_response_gaps(args: argparse.Namespace) -> int:
         profile = CertificationProfile(
             CertificationClass(args.certification_class), calendar_timezone=args.calendar_tz
         )
+        reporting = load_reporting_log(reporting_paths[0]) if reporting_paths else None
         metadata = _metadata(args)
     except ReportInputError as exc:
         return _fail(stderr, "invalid_input", str(exc))
@@ -1379,8 +1403,10 @@ def _run_cases_response_gaps(args: argparse.Namespace) -> int:
     def record() -> int:
         with _open_repository(database) as repository:
             outcome = record_response_gaps(
-                repository, profile=profile, as_of=as_of, metadata=metadata
+                repository, profile=profile, as_of=as_of, metadata=metadata, reporting=reporting
             )
+        # The reporting derivation's notes, as `cases coverage` prints its own (ADR 0020).
+        _write_diagnostics(stderr, outcome.diagnostics)
         # Each list is in derivation order: what this run recorded, then what history held.
         for gap in outcome.recorded:
             _say(f"{gap.observation_id}: recorded {_response_gap_line(gap)}")

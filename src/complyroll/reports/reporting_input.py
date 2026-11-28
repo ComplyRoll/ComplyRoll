@@ -78,7 +78,7 @@ class Delivery:
             raise TypeError("reference must be a string or None")
         # Held in UTC: two aware times that share a zone compare by wall time and ignore fold,
         # so a repeated hour would order wrongly. The reader already hands over UTC.
-        object.__setattr__(self, "delivered_at", self.delivered_at.astimezone(UTC))
+        object.__setattr__(self, "delivered_at", _in_utc(self.delivered_at, "delivered_at"))
 
     def to_dict(self) -> dict[str, Any]:
         """Return the delivery in the input form, with a reference only when one is declared."""
@@ -101,7 +101,7 @@ class ReportingRule:
             raise ValueError(f"{self.rule_id!r} is not a reporting rule")
         _require_utc_aware(self.since, "since")
         # Held in UTC for the reason a delivery is; each delivery is already UTC.
-        object.__setattr__(self, "since", self.since.astimezone(UTC))
+        object.__setattr__(self, "since", _in_utc(self.since, "since"))
         instants = [item.delivered_at for item in self.deliveries]
         if instants != sorted(set(instants)):
             raise ValueError("deliveries must be in time order with no two at one instant")
@@ -301,6 +301,16 @@ def _schema_version(raw: Mapping[str, Any]) -> None:
 
 
 # *--- Helper Functions ---*
+
+
+def _in_utc(value: datetime, name: str) -> datetime:
+    """Return an aware instant in UTC, refused when datetime cannot hold it there."""
+    # NOTE: Year 1 east of UTC and year 9999 west of it have no UTC datetime; OverflowError is
+    # not a ValueError, so it is refused here by name. The reader's year window never reaches it.
+    try:
+        return value.astimezone(UTC)
+    except OverflowError:
+        raise ValueError(f"{name} has no UTC instant inside the datetime range") from None
 
 
 def _renamed(message: str) -> str:

@@ -64,7 +64,7 @@ reports, SARIF, KEV, coverage and coverage gaps, HDF, failed imports, and the Py
 | `--kev FILE` | Matches each record's CVE identifiers to a CISA KEV catalog the operator supplies and carries its due date as the `VDR-TFR-KEV` clock, without fetching anything |
 | `--inventory FILE` | Shows when detection last reached each resource the operator declares |
 | `--changes FILE`, `complyroll changes pending` | Shows whether detection reached each resource a declared change touched, and writes the resources still waiting as a document for the pipeline that owns the scanner |
-| `--reporting FILE` | Measures the `VER-TFR-MHR` monthly report and `VER-TFR-MRH` historical data cadence from the deliveries the operator declares, and warns about a reporting cycle that lapsed |
+| `--reporting FILE` | Measures the `VER-TFR-MHR` monthly report and `VER-TFR-MRH` historical data cadence from the deliveries the operator declares, publishes every reporting cycle that lapsed, and warns about one still open |
 | `--record-failed-imports` | Records an artifact that cannot be parsed or holds no usable content, or a failed scanner invocation, as a vulnerability case of its own (`VDR-CSO-FAV`), and exits 3 |
 | `--record-coverage-gaps`, `complyroll cases coverage` | Record coverage windows that closed with no verification as vulnerability cases (`VDR-CSO-FAV`), on a report run or into a store, and exit 3 |
 | `--record-change-gaps`, `complyroll cases changes` | Record change windows that closed with no verification as vulnerability cases (`VDR-CSO-FAV`), one per change, on a report run or into a store, and exit 3 |

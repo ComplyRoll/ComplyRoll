@@ -20,7 +20,8 @@ All notable project changes will be documented here.
   changes an exit code. The log is read by a bounded reader (1 MiB, 10,000 deliveries per rule,
   unknown keys refused) and a malformed one is refused as `invalid_input`, exit 1, nothing
   written. No store change: the schema stays 8, and a run given no log is byte-identical to
-  before. A lapse is published and warned about, not yet recorded (ADR 0020).
+  before. Every lapse is published and an open one is warned about; none is recorded yet
+  (ADR 0020).
 - Every report, stateless and from a store, adds one WARNING `recurrence_after_remediation` for a
   record whose disposition resolves to `remediated` and whose group holds an open artifact
   observation detected strictly after the remediation, or an open member that declares no source

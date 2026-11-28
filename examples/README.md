@@ -1224,13 +1224,14 @@ as one lapsed window that resumed then. Each cycle runs from the delivery that c
 before, never from the missed due date. The 2 September delivery is after the as-of, so it is
 listed as `later` and not used. The historical clock runs 14 days in Class C; its 27 July
 delivery lands exactly on its due instant and is on time. No reporting warning is raised (the
-three `source_timestamp_missing` warnings are the fixtures'): a cycle that lapsed and was then
-delivered is in the block and nowhere else.
+three `source_timestamp_missing` warnings are the fixtures'): only an open lapsed cycle warns, and
+a cycle that lapsed and was then delivered is published in the block and the Markdown table only.
 
-The same log reads with `--db`, since no store holds one, and its reporting block is the same on
-both paths. The whole store report is the stateless report's bytes wherever the other inputs
-already project identically, as they do for the Persisted path above; a store that recorded
-changes keeps the carve-out the change block's input has (ADR 0018).
+The same log reads with `--db`, since no store holds one. It gives the same reporting block on
+either path when the run's other inputs are the same too: the `--as-of`, the class, the calendar
+zone and the pinned policy among them. The whole store report is the stateless report's bytes
+wherever the other inputs already project identically, as they do for the Persisted path above;
+a store that recorded changes keeps the carve-out the change block's input has (ADR 0018).
 
 `tests/fixtures/reporting-lapsed.json` lists only `VER-TFR-MHR`, with one delivery on 25 June.
 Read with the first report on this page under Class B, its cycle fell due on 25 July and nothing
@@ -1244,7 +1245,9 @@ info: reporting_rule_undeclared: the reporting log does not list VER-TFR-MRH, so
 That run is `tests/golden/vdt-reporting-lapsed.{json,md}`, and it exits 0: neither note changes
 an exit code. A run given no log publishes no block and measures nothing. A clock measures the
 operator's declared delivery only: not the report's content, who received it, or when the line
-was added to the log. A lapse is published and warned about, and not yet recorded as a case.
+was added to the log. Only an open lapsed cycle raises the warning; a cycle that lapsed and was
+then delivered is published in the block and the Markdown table and raises none. No lapse is
+recorded as a case yet.
 
 ## Verifying the log
 

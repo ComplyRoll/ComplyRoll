@@ -13,7 +13,7 @@ import hashlib
 import json
 import tempfile
 import unittest
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -237,8 +237,9 @@ class ReportingLogLoaderTests(unittest.TestCase):
         self.assertIs(item.since.tzinfo, UTC)
 
     def test_a_fraction_past_six_digits_is_read_at_the_microsecond(self) -> None:
-        # A limit inherited from the inventory's instant reader (ADR 0020, Limits): digits past
-        # the sixth are dropped, so two instants that differ below a microsecond are one.
+        # A limit inherited from the inventory's instant reader (ADR 0020, Limits): it takes up
+        # to nine fractional digits, keeps six and drops the rest, so instants that truncate to
+        # one microsecond are one instant; two less than a microsecond apart need not be.
         (item,) = parse_reporting_log(
             document([rule(deliveries=[{"deliveredAt": "2026-07-02T00:00:00.123456789Z"}])])
         ).rules
@@ -256,6 +257,18 @@ class ReportingLogLoaderTests(unittest.TestCase):
             "reporting log rules[0].deliveries[1]: deliveredAt is the same instant as "
             "rules[0].deliveries[0]",
         )
+        # 0.2 microsecond apart, across a microsecond boundary: two instants.
+        apart = [
+            {"deliveredAt": "2026-07-02T00:00:00.0000009Z"},
+            {"deliveredAt": "2026-07-02T00:00:00.0000011Z"},
+        ]
+        (item,) = parse_reporting_log(document([rule(deliveries=apart)])).rules
+        self.assertEqual([value.delivered_at.microsecond for value in item.deliveries], [0, 1])
+        # Ten fractional digits are refused, not truncated.
+        ten = [{"deliveredAt": "2026-07-02T00:00:00.1234567890Z"}]
+        with self.assertRaises(ReportInputError) as caught:
+            parse_reporting_log(document([rule(deliveries=ten)]))
+        self.assertIn("deliveredAt must be an RFC 3339 timestamp", str(caught.exception))
 
     def test_a_delivery_exactly_at_since_is_accepted(self) -> None:
         (item,) = parse_reporting_log(
@@ -395,6 +408,32 @@ class ReportingLogInvariantTests(unittest.TestCase):
         two_folds = ReportingRule(MHR, first_130, (Delivery(first_130), Delivery(second_130)))
         self.assertEqual(len(two_folds.deliveries), 2)
         self.assertEqual(Delivery(second_130), Delivery(datetime(2026, 11, 1, 6, 30, tzinfo=UTC)))
+
+    def test_a_directly_built_value_with_no_utc_instant_is_refused_by_name(self) -> None:
+        # The datetime range ends at year 1 and year 9999 in UTC, so these two aware values
+        # have no UTC form; each is refused as a ValueError naming its field.
+        east = datetime(1, 1, 1, 1, 0, tzinfo=timezone(timedelta(hours=5)))
+        west = datetime(9999, 12, 31, 22, 0, tzinfo=timezone(timedelta(hours=-5)))
+        for label, value in (("year 1 at +05:00", east), ("year 9999 at -05:00", west)):
+            with self.subTest(edge=label):
+                with self.assertRaisesRegex(ValueError, "^delivered_at has no UTC instant"):
+                    Delivery(value)
+                with self.assertRaisesRegex(ValueError, "^since has no UTC instant"):
+                    ReportingRule(MHR, value)
+
+    def test_a_directly_built_rule_orders_deliveries_across_a_utc_midnight(self) -> None:
+        # In Tokyo (+09:00) 08:30 on 2 July is 23:30Z on 1 July, and 00:30 on 3 July is 15:30Z
+        # on 2 July: time order, though both the local and the UTC times of day run backwards.
+        zone = ZoneInfo("Asia/Tokyo")
+        first = Delivery(datetime(2026, 7, 2, 8, 30, tzinfo=zone))
+        second = Delivery(datetime(2026, 7, 3, 0, 30, tzinfo=zone))
+        accepted = ReportingRule(MHR, SINCE, (first, second))
+        self.assertEqual(
+            [item.delivered_at for item in accepted.deliveries],
+            [datetime(2026, 7, 1, 23, 30, tzinfo=UTC), datetime(2026, 7, 2, 15, 30, tzinfo=UTC)],
+        )
+        with self.assertRaisesRegex(ValueError, "time order"):
+            ReportingRule(MHR, SINCE, (second, first))
 
     def test_a_directly_built_delivery_must_be_aware(self) -> None:
         with self.assertRaisesRegex(ValueError, "timezone-aware"):

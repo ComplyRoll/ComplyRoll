@@ -273,8 +273,8 @@ Target: 4 to 6 weeks
   Every report given `--reporting FILE` publishes both clocks, each lapsed cycle and the
   deliveries after its as-of, and warns about an open lapse. The facts are the operator's
   declared reporting log, a per-run input on both paths; a run with no log has no clock; and a
-  lapse is published and warned about, not recorded. With it this carried item reads
-  **Delivered, with limits named**; the lapse record is the open line below.
+  lapse is published, warned about only while open, and not recorded. With it this carried item
+  reads **Delivered, with limits named**; the lapse record is the open line below.
 - Open, carried from the third pull request of the slice as its own line (ruling 2b): a lapsed
   reporting cycle recorded as the fourth response gap kind, in a store, by a fourth pull
   request.

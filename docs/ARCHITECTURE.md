@@ -178,8 +178,10 @@ the same rule as coverage's walk, without calling it: each cycle anchors on the 
 closed the one before, never on the missed due date. The record compiler derives it once, after
 the change projection, so all three projections and both entry paths publish the same block. Due
 dates come from `SelectedPolicy.reporting_deadline`, month clocks run in the policy profile's
-calendar zone, and the two rules are looked up only on a run given a log; policy selection itself
-is shared and unchanged. A lapse is published and warned about, never recorded.
+calendar zone. The common policy selection reads and validates both rule entries on every run,
+as it did before; only a run given a log requires them and looks up their deadlines. Only an
+open lapsed cycle raises the warning; a cycle that lapsed and was then delivered is published in
+the block and the Markdown table and raises none. No lapse is recorded.
 
 Shipped projections:
 

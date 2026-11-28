@@ -500,14 +500,15 @@ completedAt".
 `report vdt`, `report avi`, and `report historical` take `--reporting FILE` on both paths: a
 `complyroll.reporting` JSON document in which the operator states, for `VER-TFR-MHR` and
 `VER-TFR-MRH`, when each obligation began and each delivery since. It is read locally and never
-stored, so it sits beside `--db` as `--inventory` does. For the same log the reporting block is
-the same on both paths, and the whole report is byte-identical wherever its other inputs already
-project identically on both paths; a store that recorded changes keeps the carve-out the change
-block's input has (ADR 0018). Each report gains the `x-complyroll.reporting` block and a
-Markdown `## Reporting` section: both clocks, every reporting cycle that lapsed, and the
-deliveries after `--as-of`. A run without the flag produces exactly the bytes it produced before
-([ADR 0020](decisions/0020-reporting-recurrence-clocks.md)). The log and the block are described
-in [`DATA_MODEL.md`](DATA_MODEL.md).
+stored, so it sits beside `--db` as `--inventory` does. The same log gives the same reporting
+block when the run's other inputs are the same too: the `--as-of`, the class, the calendar zone
+and the pinned policy among them, on either path. The whole report is byte-identical across the
+two paths wherever its other inputs already project identically on both; a store that recorded
+changes keeps the carve-out the change block's input has (ADR 0018). Each report gains the
+`x-complyroll.reporting` block and a Markdown `## Reporting` section: both clocks, every
+reporting cycle that lapsed, and the deliveries after `--as-of`. A run without the flag produces
+exactly the bytes it produced before ([ADR 0020](decisions/0020-reporting-recurrence-clocks.md)).
+The log and the block are described in [`DATA_MODEL.md`](DATA_MODEL.md).
 
 ```text
 warning: reporting_cycle_lapsed: the MUST VER-TFR-MHR reporting cycle that runs from the delivery at 2026-06-25T16:00:00Z fell due at 2026-07-25T16:00:00Z, and the log states no delivery of it by the run's as-of 2026-08-21T12:00:00Z [test-reporting-lapsed VER-TFR-MHR]
@@ -525,12 +526,15 @@ and nothing written:
   names the position, such as an unknown key, a rule id other than the two, a repeated rule, a
   rule with no `since`, a delivery before its rule's `since`, two deliveries at one instant, more
   than 10,000 deliveries of one rule, or a file over 1 MiB.
-- A pinned rules dataset that lacks either reporting rule is `reporting_rule_unavailable`. A run
-  without `--reporting` never reads them.
+- A pinned rules dataset that lacks either reporting rule is `reporting_rule_unavailable`. The
+  common policy selection reads and validates both rule entries on every run, as it did before
+  this option existed; only a run given `--reporting` requires them and looks up their deadlines.
 - Naming the log as `-o` or `--markdown` is `invalid_option`, refused as an input overwrite.
 
 A clock measures the operator's declared delivery only. ComplyRoll does not see a delivery, its
-content or its recipients, and a lapse is published and warned about, not recorded as a case.
+content or its recipients. Only an open lapsed cycle raises the warning; a cycle that lapsed and
+was then delivered is published in the block and the Markdown table and raises none. No lapse is
+recorded as a case.
 
 ## The cases subcommands
 

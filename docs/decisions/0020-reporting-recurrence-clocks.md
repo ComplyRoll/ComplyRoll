@@ -33,8 +33,8 @@ delivers nothing. So the facts are the operator's to state, as an inventory's ar
 
 A missed cycle is a response process failure by the dataset's own words: "Vulnerability Response"
 includes "reporting", and `VDR-CSO-FAV` treats a failure of the response process as a
-vulnerability. This record publishes and warns about it; recording it is left for a fourth pull
-request.
+vulnerability. This record publishes every lapsed cycle and warns about an open one; recording
+it is left for a fourth pull request.
 
 The plan is `Plans/recurrence-clocks-plan.md` (approved 2026-11-28; Kyle's rulings D1 1a, D2 2b,
 D3 3a, D4 4a). Decision numbers below name the plan's.
@@ -47,11 +47,12 @@ both paths and never a second source of truth: `_report_source_conflict` does no
 file per run; a second is refused as `invalid_option`.
 
 No store change: schema stays 8, no event type, no stream kind, no command. A correction is an
-edit to the file, and a rerun with the same file and the same `--as-of` gives the same bytes. A
-run that omits `--as-of` takes the run's wall clock as its as-of, as every report does, so its
-clocks are measured against that instant. The store holds no delivery history and no record of
-when a delivery was added to the log; the trail an assessor reads is the chain of published
-reports, each naming by digest the log it was measured against.
+edit to the file. A rerun with the same file gives the same bytes when the run's other inputs are
+the same too: the artifacts or the store, the `--as-of`, the class, the calendar zone and the
+pinned policy among them. A run that omits `--as-of` takes the run's wall clock as its as-of, as
+every report does, so its clocks are measured against that instant. The store holds no delivery
+history and no record of when a delivery was added to the log; the trail an assessor reads is
+the chain of published reports, each naming by digest the log it was measured against.
 
 ## Decision 2: the log (plan D5)
 
@@ -84,12 +85,12 @@ years 1970 through 9000 UTC.
 
 A delivery before `since` is refused where coverage would carry a verification before
 `expectedSince`. The obligation, and so its first cycle, begins at `since`; a report sent before
-it existed is not a cycle of it. The reader refuses such a log, so the operator corrects it,
-either by leaving the delivery out or by moving `since` to it. Leaving it out cannot hide a
-lapse. Read as coverage reads an early verification, such a delivery could only have anchored the
-first cycle before `since`; without it the first cycle runs from `since`, so its due date is later
-by at most one timeframe, and every later cycle is measured as before. A delivery exactly at
-`since` is accepted and anchors the first cycle.
+it existed is not a cycle of it, so the reader refuses the log rather than guess. The operator
+has two corrections, and they are not equivalent: leaving the delivery out measures a first
+cycle that runs from `since`, and moving `since` back to the delivery measures one that runs from
+the delivery. The two can publish different first due dates, different statuses and different
+windows, so the choice is the operator's statement of when the obligation began. A delivery
+exactly at `since` is accepted and anchors the first cycle.
 
 The log is identified by the SHA-256 of its raw bytes, taken before a byte order mark is
 stripped, as the inventory is. An empty `rules` list is accepted; both rules are then
@@ -112,9 +113,10 @@ walk, without calling or changing it, so no coverage golden can move. The rule b
 Due instants come from `SelectedPolicy.reporting_deadline(rule_id, anchor)`, the twin of
 `coverage_deadline` over `REPORTING_RULE_IDS`, under the run's class and calendar zone. No
 timeframe is written in code. Policy selection is shared with every report and unchanged by this
-record: the two rules are not added to the policy's required rules. What a log adds is
-conditional on the log: only a run given one checks that the selected policy holds both rules and
-looks up their deadlines, so a run with no log never depends on them. A run with a log whose
+record: it still reads and validates the two rule entries on every run, as it did before, and
+they are not added to the policy's required rules. What a log adds is conditional on the log:
+only a run given one requires the selected policy to hold both rules and looks up their
+deadlines, so a run with no log never needs them. A run with a log whose
 policy lacks either rule stops with ERROR `reporting_rule_unavailable` at the log's name, the
 twin of `coverage_rule_unavailable`; with the pinned dataset both rules select in Classes B and
 C, so no published report can carry it.
@@ -178,10 +180,11 @@ compile of `report historical`. A log is not tied to a package: it applies to wh
   delivered is in the block and raises nothing.
 - INFO `reporting_rule_undeclared`, one per rule the log does not list.
 
-A `current` or `unanchored` clock raises no note: an obligation that begins after the run's as-of
-has nothing due yet. Each note is located at the log's name and the rule id
-(`example-reporting-log VER-TFR-MRH`), as a coverage note is at the inventory's name and the
-entry. They follow the change block's notes.
+A `current` clock raises no note because its open cycle is not yet past due. An `unanchored`
+clock raises no note because its obligation begins after the run's as-of, so nothing is due
+yet. Each note is located at the log's name and the rule id, as a coverage note is at the
+inventory's name and the entry: `example-reporting-log VER-TFR-MRH`. They follow the change
+block's notes.
 
 ## Exit status
 
@@ -230,10 +233,12 @@ No store change and no schema change: a store any earlier build wrote reads iden
   lands on the 02:30 that 20 August skips, read at +01:00, so it is due at 01:30Z, an hour earlier
   than the first 02:30 of 20 July (01:30Z) leads to (02:30Z). Tests pin all three. Reporting
   inherits this unchanged, so the two month clocks agree.
-- Instants are read by the inventory's instant reader, which keeps at most six fractional digits
-  and drops the rest, so two instants that differ by less than a microsecond are one instant, and
-  a delivery less than a microsecond after a due instant or the as-of reads as at it. Tests pin
-  it.
+- Instants are read by the inventory's instant reader. It accepts up to nine fractional digits
+  and refuses more; it keeps six and drops the rest. Instants that truncate to the same
+  microsecond are one instant, so a repeat of one is refused, while two less than a microsecond
+  apart need not be one (`...00.0000009Z` and `...00.0000011Z` read as two). A delivery less than
+  a microsecond after a due instant reads as at it and is on time, and one less than a
+  microsecond after the as-of reads as at it and counts. Tests pin both halves.
 - The log is not tied to a package.
 
 ## Rejected alternatives

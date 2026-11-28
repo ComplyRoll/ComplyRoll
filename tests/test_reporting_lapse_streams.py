@@ -97,7 +97,7 @@ def with_metadata(record: Observation, **values: str) -> Observation:
 
 
 def key_damage(record: Observation) -> tuple[tuple[str, Observation, str], ...]:
-    """Return the record with its force key removed, and with a seventh key added (F-02)."""
+    """Return the record with its force key removed, and with a seventh key added."""
     missing = rebuilt(
         record,
         source_metadata=tuple(
@@ -534,7 +534,7 @@ class ReportingLapseAppendTests(StoreCase):
 
 
 class ReportingLapsePolicyTests(StoreCase):
-    """A rule the pinned rules select in no class is a named fault, never a traceback (C-02)."""
+    """A rule the pinned rules select in no class is a named fault, never a traceback."""
 
     def test_a_stored_lapse_of_a_rule_no_class_selects_is_an_identity_breach(self) -> None:
         record_reporting(self.repository, reporting_record())
@@ -563,6 +563,32 @@ class ReportingLapsePolicyTests(StoreCase):
             with self.assertRaises(HistoryError) as caught:
                 rehydrate_observations(self.repository)
             self.assertIn(why, str(caught.exception))
+
+    def test_a_rule_one_class_still_selects_keeps_that_class_force(self) -> None:
+        record_reporting(self.repository, reporting_record())
+        real = repository_module.select_policy
+        self.addCleanup(repository_module._reporting_rule_forces.cache_clear)
+        for missing in CertificationClass:
+            with self.subTest(missing=missing.value):
+
+                def without_mhr_in_one(snapshot: Any, profile: Any, missing: Any = missing) -> Any:
+                    policy = real(snapshot, profile)
+                    if profile.certification_class is not missing:
+                        return policy
+                    return replace(policy, rules=tuple(r for r in policy.rules if r.rule_id != MHR))
+
+                repository_module._reporting_rule_forces.cache_clear()
+                with mock.patch.object(
+                    repository_module, "select_policy", side_effect=without_mhr_in_one
+                ):
+                    self.assertEqual(
+                        repository_module._reporting_rule_forces(MHR), frozenset({"MUST"})
+                    )
+                    self.assertEqual(audit_history(self.repository), ())
+                    self.assertEqual(
+                        [item.observation_id for item in rehydrate_observations(self.repository)],
+                        [reporting_record().observation_id],
+                    )
 
 
 # *--- Schema ---*

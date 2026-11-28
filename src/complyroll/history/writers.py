@@ -106,6 +106,7 @@ from complyroll.reports.replay import case_evaluations
 from complyroll.reports.reporting_input import ReportingLog
 from complyroll.reports.response_gaps import (
     RECURRENCE_SOURCE_TYPE,
+    REPORTING_LAPSE_SOURCE_TYPE,
     recurrence_slot,
     reporting_lapse_observations,
 )
@@ -1138,16 +1139,23 @@ def _record_response_gaps(
 def _refuse_unusable_response_gap_clocks(
     pending: Sequence[Observation], cases: Sequence[CaseState]
 ) -> None:
-    """Refuse a run whose new record no report or audit could compute a deadline for (C-01).
+    """Refuse a run whose new reporting lapse `store verify` could not compute a deadline for.
 
-    A response gap is detected at the instant it is observed, and `store verify` computes the
-    `VER-TFR-EVU` deadline from that instant under each class of the pinned rules. A record
-    whose deadline leaves the years `datetime` holds, which only a hand-built library input can
-    reach, is refused before the first append with the audit's own `clock_out_of_range` text,
-    so a run never writes a record its own readers refuse.
+    A lapsed reporting cycle is detected at its due instant, and `store verify` computes the
+    `VER-TFR-EVU` deadline from that instant under each class of the pinned rules. A lapse whose
+    deadline leaves the years `datetime` holds under any of them, which only a reporting log
+    built by hand can reach, is refused before the first append with the audit's own
+    `clock_out_of_range` text, so a run never writes a lapse its own audit refuses.
+
+    Only reporting lapses are checked. Each is its own group, since its context key holds its
+    rule, anchor and due instant, and a stored record of that group would be this record and so
+    not new; its own instant is therefore the group's clock, exactly as the audit reads it. The
+    three older kinds can join a group the store already holds, whose clock this run does not
+    change, so they are written as they always were.
     """
 
-    if not pending:
+    reporting = [item for item in pending if item.source_type == REPORTING_LAPSE_SOURCE_TYPE]
+    if not reporting:
         return
     snapshot = load_bundled_rule_source_snapshot()
     policies = tuple(
@@ -1155,7 +1163,7 @@ def _refuse_unusable_response_gap_clocks(
         for value in CertificationClass
     )
     labels = {case.tracking_id: case.label for case in cases}
-    for group in group_open_observations(pending):
+    for group in group_open_observations(reporting):
         clock = group.earliest_observed_at
         problem = None if clock is None else clock_problem(clock, policies)
         if clock is None or problem is None:

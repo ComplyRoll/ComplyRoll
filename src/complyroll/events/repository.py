@@ -2763,7 +2763,7 @@ def _reporting_rule_forces(rule_id: str) -> frozenset[str]:
     for value in CertificationClass:
         policy = select_policy(snapshot, CertificationProfile(certification_class=value))
         # A class whose rules select no such rule gives it no force; none at all is a fault the
-        # check names, never a traceback (audit finding C-02).
+        # check names, never a traceback.
         try:
             forces.add(policy.rule(rule_id).force.value)
         except PolicyRuleNotFoundError:

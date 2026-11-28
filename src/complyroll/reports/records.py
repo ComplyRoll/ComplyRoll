@@ -168,7 +168,7 @@ _RESPONSE_GAP_SOURCE_TYPES = frozenset(
     }
 )
 #: The three kinds the family's divergence pass reads. A lapsed reporting cycle is read only on
-#: a reporting-gap-aware run, against the run's own log (PR 4 plan D9, delta G3).
+#: a reporting-gap-aware run, against the run's own log (PR 4 plan D9).
 _FAMILY_RESPONSE_GAP_SOURCE_TYPES = frozenset(
     {RECURRENCE_SOURCE_TYPE, ATTESTATION_LAPSE_SOURCE_TYPE, PLAN_LAPSE_SOURCE_TYPE}
 )

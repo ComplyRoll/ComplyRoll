@@ -433,13 +433,14 @@ class PlanLapseAppendTests(StoreCase):
         self.assertIn("not a correlation tracking id", problem[1])
 
     def test_only_a_response_gap_record_names_a_stream(self) -> None:
-        with self.assertRaisesRegex(
-            ValueError,
-            "^only a system record of source type 'complyroll.recurrence', "
-            "'complyroll.attestation', 'complyroll.response-plan' or "
-            "'complyroll.reporting-cycle' names a response gap stream$",
-        ):
+        with self.assertRaises(ValueError) as caught:
             response_gap_stream_id_of(fail("lab-01", NOW))
+        self.assertEqual(
+            str(caught.exception),
+            "only a system record of source type 'complyroll.recurrence', "
+            "'complyroll.attestation', 'complyroll.response-plan' or "
+            "'complyroll.reporting-cycle' names a response gap stream",
+        )
 
 
 # *--- Schema ---*

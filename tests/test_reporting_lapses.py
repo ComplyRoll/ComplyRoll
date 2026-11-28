@@ -214,7 +214,7 @@ class ReportingLapseIdentityTests(unittest.TestCase):
         self.assertNotEqual(left.anchor_at, right.anchor_at)
         self.assertNotEqual(self.first(declared), self.first(delivered))
 
-    def test_fractional_seconds_reach_the_key_the_metadata_and_the_title(self) -> None:
+    def test_fractional_seconds_reach_the_key_the_metadata_the_title_and_the_instant(self) -> None:
         since = datetime(2026, 1, 1, 10, 0, 0, 250000, tzinfo=UTC)
         (record,) = reporting_lapse_observations(
             walk(log_of(rule(MHR, since)), AS_OF), ingested_at=INGESTED
@@ -226,6 +226,7 @@ class ReportingLapseIdentityTests(unittest.TestCase):
             (anchor, due),
         )
         self.assertIn(f"from {anchor} fell due {due}", record.title)
+        self.assertEqual(record.observed_at, datetime(2026, 2, 1, 10, 0, 0, 250000, tzinfo=UTC))
         # A whole second earlier is another cycle and another record.
         (whole,) = reporting_lapse_observations(
             walk(log_of(rule(MHR, since.replace(microsecond=0))), AS_OF), ingested_at=INGESTED

@@ -313,7 +313,10 @@ those three match, and a test pins it.
   and `history_invalid` from `cases correlate`. A detection time whose VER-TFR-EVU deadline
   overflows, or an evaluation `completedAt` whose VDR-TFR-PVR or VER-TFR-MAV deadline does, is
   `clock_out_of_range` from a report only, since no other command computes a deadline. `store
-  verify` names all three with the same predicate (ADR 0008 amendment 2026-10-25). A clock that
+  verify` names all three with the same predicate (ADR 0008 amendment 2026-10-25). A library
+  caller's hand-built reporting log is the one other path: `record_response_gaps` refuses a new
+  reporting lapse whose VER-TFR-EVU deadline overflows under a class `store verify` checks, as
+  `clock_out_of_range`, before it writes anything (ADR 0020, section of 2026-11-28). A clock that
   computes, year 1 with no offset among them, is never refused.
 - `store verify` names two current groups a report would publish under one tracking id as
   `tracking_id_collision`, by the report's own rule and in its words (ADR 0008 amendment

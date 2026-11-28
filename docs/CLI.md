@@ -552,11 +552,13 @@ notes:
 | `response_gap_contradicted` | A recorded lapse the run derives no window for, while the log given to this run declares a delivery of that rule inside the record's own cycle; the note names the earliest and gives no advice, since the store holds no record of the log | `reporting-lapse <rule id> <anchor instant> <due instant>` |
 | `response_gap_unmatched` | A recorded lapse the run derives no window for, with no such delivery, so the log, class or calendar zone may differ from the run that recorded it | `reporting-lapse <rule id> <anchor instant> <due instant>` |
 
-A recorded lapse whose due instant is at or after the run's `--as-of` is not read and writes no
-note. A report given no log has no block and reads a recorded lapse as a record and a case, with
-no reporting note. A recorded lapse is a response gap stream, so in a store whose only response gap
-it is, every report, given a log or not, also writes the other response gap notes above for any
-older kind the run derives and no record carries (ADR 0020, section of 2026-11-28, Decision 14).
+A recorded lapse whose due instant is at or after the run's `--as-of` gets no divergence note;
+the report still reads it as any other record. A report given no log has no block: it reads a
+recorded lapse as it reads every observation, publishes it when its selection holds it, and writes
+no reporting note, and the case exists once `cases correlate` runs. A recorded lapse is a response
+gap stream, so in a store whose only response gap it is, every report, given a log or not, also
+writes the other response gap notes above for any older kind the run derives and no record
+carries, as Kyle ruled on 2026-11-28 (ADR 0020, section of 2026-11-28, Decision 14).
 
 ## The cases subcommands
 
@@ -709,8 +711,9 @@ reporting cycle is recorded only with `--reporting FILE`: the run derives both r
 from that log through the report's own derivation, under `--class` and `--calendar-tz`, and
 records every window it lists, a cycle a late delivery resumed and the open lapsed one alike, of
 either rule, each as a system observation; once `cases correlate` runs, one case is one cycle.
-A record no report could compute a deadline for, which only a library caller's hand-built log
-reaches, is refused as `clock_out_of_range` before the first append. A cycle that falls due
+A new reporting lapse whose `VER-TFR-EVU` deadline does not fit under every class `store verify`
+checks, which only a library caller's hand-built log reaches, is refused as `clock_out_of_range`
+before the first append; the three older kinds are written as before. A cycle that falls due
 exactly at `--as-of` has not lapsed. A late delivery added to the log afterwards keeps the same
 record; a changed `since`, class or calendar zone, or a moved anchoring delivery, can record the
 same miss again under its new cycle, and the old record then reads `unmatched` or
@@ -741,11 +744,11 @@ recorded 2 response gap(s), skipped 0 already-recorded response gap(s)
 
 It exits 3 when it recorded one and 0 otherwise, so a rerun appends nothing. A store with nothing
 to record exits 0 and marks no schema. Each head needs a least schema: `response_gap.recorded` 7,
-`response_gap.plan_lapsed` 8 and `response_gap.reporting_lapsed` 9. A run marks the store the
-highest schema its new heads need, writing every lower migration record it lacks, so a first run
-that records only a reporting lapse takes a store from 1 straight to 9. A build that knows only a
-lower schema refuses the store at open, and a store that records only earlier kinds stays at its
-version.
+`response_gap.plan_lapsed` 8 and `response_gap.reporting_lapsed` 9. An append raises the store's
+marker only as far as its head needs, never lowers it, and writes every migration record in
+between, so a first run that records only a reporting lapse takes a store from 1 straight to 9,
+and one that records only a plan lapse takes it from 1 to 8. A build that knows only a lower
+schema refuses the store at open.
 A recorded gap reaches a report from the store at once, but it is not a case
 until `cases correlate` runs. These stop the run with exit 1 and append nothing:
 

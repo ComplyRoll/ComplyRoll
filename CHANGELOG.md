@@ -28,8 +28,10 @@ All notable project changes will be documented here.
   stream, so, as for every response gap kind, it also turns on the family's notes for the three
   older kinds in that store, with or without a log (ADR 0019 Decision 11). A report from a store
   that holds no reporting lapse keeps its bytes, and no existing golden moved; the command's
-  `--help` and usage text name the new option. A library caller's hand-built log whose lapse no
-  report could compute a deadline for is refused as `clock_out_of_range` before the first append.
+  `--help` and usage text name the new option. A library caller's hand-built log whose lapse has
+  a `VER-TFR-EVU` deadline that does not fit under every class `store verify` checks is refused
+  as `clock_out_of_range` before the first append; records of the three older kinds are written
+  as before.
   One golden pair is new, `historical-reporting-lapse` (ADR 0020, section of 2026-11-28).
 - `report vdt`, `report avi` and `report historical` take `--reporting FILE`, a declared
   reporting log (`complyroll.reporting` schema version 1), with and without `--db`. For
@@ -45,7 +47,8 @@ All notable project changes will be documented here.
   changes an exit code. The log is read by a bounded reader (1 MiB, 10,000 deliveries per rule,
   unknown keys refused) and a malformed one is refused as `invalid_input`, exit 1, nothing
   written. The option writes nothing to a store, and a run given no log is byte-identical to
-  before. Every lapse is published and an open one is warned about; no report records one
+  before for any store that holds no recorded reporting lapse (see the entry above for one that
+  does). Every lapse is published and an open one is warned about; no report records one
   (ADR 0020).
 - Every report, stateless and from a store, adds one WARNING `recurrence_after_remediation` for a
   record whose disposition resolves to `remediated` and whose group holds an open artifact

@@ -700,9 +700,9 @@ type, `response_gap.plan_lapsed` v1, so `response_gap.recorded` keeps its bytes.
 | `estimatedAt` | The planned time, as the record's `plan.estimatedAt` writes it |
 | `targetRating` | The target as an integer from 1 to 5, as `case.evaluated` holds a rating |
 
-A `response_gap.plan_lapsed` head needs schema version 8 at least: a store that holds one is
-marked 8, or 9 once it also holds a reporting lapse head (below), and one that records only the
-two earlier kinds stays at 7.
+A `response_gap.plan_lapsed` head needs a store marked at least schema version 8: the append that
+writes it raises a lower marker to 8 and leaves a higher one as it is, and a store that records
+only the two earlier kinds needs no more than 7.
 
 A lapsed reporting cycle is a window of the reporting block below: a cycle of `VER-TFR-MHR` or
 `VER-TFR-MRH` that fell due with no delivery declared by then, whether a late delivery resumed it
@@ -737,9 +737,10 @@ type, `response_gap.reporting_lapsed` v1.
 | `anchorAt` | The anchor instant, as the record's `reporting.anchorAt` writes it |
 | `logSha256` | The digest of the log that recorded it, sixty-four lowercase hex digits |
 
-A `response_gap.reporting_lapsed` head needs schema version 9: the append that writes the first one
-marks the store 9 from whatever version it was at, writing every lower migration record it
-lacks, and a store that records only the three earlier kinds stays at its version.
+A `response_gap.reporting_lapsed` head needs a store marked schema version 9: the append that
+writes the first one raises the marker to 9 from whatever lower version it was at, writing every
+migration record in between. An append of an earlier kind never raises the marker past what its
+own head needs.
 
 ## Reporting log and reporting clocks
 

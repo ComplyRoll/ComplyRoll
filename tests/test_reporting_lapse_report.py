@@ -32,6 +32,7 @@ from complyroll.events import (
     response_gap_stream_id_of,
 )
 from complyroll.models import Observation, ObservationDisposition
+from complyroll.policy import CertificationClass
 from complyroll.reports import (
     DetectionAttestation,
     ReportingLog,
@@ -48,7 +49,7 @@ RECORD_AS_OF = "2026-09-15T12:00:00Z"
 PERIOD = ("2026-08-01T00:00:00Z", "2026-09-30T23:59:59Z")
 MHR_ONLY: dict[str, Any] = {**LOG_DOCUMENT, "rules": LOG_DOCUMENT["rules"][:1]}
 MHR_KEY = f"{MHR}:cycle:2026-08-01T00:00:00Z:2026-09-01T00:00:00Z"
-#: Where a note about each recorded lapse is located: record id, rule, anchor, due (B-01).
+#: Where a note about each recorded lapse is located: record id, rule, anchor, due.
 MHR_LOCATION = f"reporting-lapse {MHR} 2026-08-01T00:00:00Z 2026-09-01T00:00:00Z"
 MRH_LOCATION = f"reporting-lapse {MRH} 2026-08-10T00:00:00Z 2026-08-24T00:00:00Z"
 RECORDED_SENTENCE = (
@@ -201,20 +202,38 @@ class ReportingAwarenessTests(ReportCase):
         self.assertEqual(self.notes(document), [])
 
     def test_every_report_kind_carries_the_window_keys_and_columns(self) -> None:
-        self.record()
+        # Only the VER-TFR-MHR cycle is recorded, so each kind shows a recorded window of one
+        # rule and an unrecorded window of the other.
+        self.record(MHR_ONLY)
         listed = self.tracking({})
         for kind in ("vdt", "avi", "historical"):
             with self.subTest(kind=kind):
                 document, markdown = self.document(kind=kind)
+                windows = self.windows(document)
                 self.assertEqual(
-                    [
-                        (item["recorded"], item["trackingId"])
-                        for item in self.windows(document)[MHR]
-                    ],
+                    [(item["recorded"], item["trackingId"]) for item in windows[MHR]],
                     [(True, listed[MHR_KEY])],
                 )
+                self.assertEqual(
+                    [(item["recorded"], item["trackingId"]) for item in windows[MRH]],
+                    [(False, None)],
+                )
                 self.assertIn(RECORDED_SENTENCE, markdown)
-                self.assertIn(f"| yes | {listed[MHR_KEY]} |", markdown)
+                self.assertIn(
+                    "| Rule | Anchor | Anchored at | Due at | Resumed at | Reference | Recorded | "
+                    "Tracking ID |\n|---|---|---|---|---|---|---|---|",
+                    markdown,
+                )
+                self.assertIn(
+                    f"| {MHR} | declared | 2026-08-01T00:00:00Z | 2026-09-01T00:00:00Z | n/a | n/a "
+                    f"| yes | {listed[MHR_KEY]} |",
+                    markdown,
+                )
+                self.assertIn(
+                    f"| {MRH} | delivery | 2026-08-10T00:00:00Z | 2026-08-24T00:00:00Z | n/a "
+                    "| feed 1 | no | n/a |",
+                    markdown,
+                )
 
     def test_a_window_names_the_effective_tracking_id_of_its_record(self) -> None:
         self.record()
@@ -250,7 +269,7 @@ class ReportingAwarenessTests(ReportCase):
         document, markdown = self.document(None)
         self.assertNotIn("reporting", document["x-complyroll"])
         self.assertNotIn("## Reporting", markdown)
-        # No family note reads a reporting lapse as another kind (skeptic S3).
+        # No family note reads a reporting lapse as another kind.
         self.assertEqual(self.notes(document), [])
         self.assertIn(
             f"{MHR} reporting cycle from 2026-08-01T00:00:00Z fell due 2026-09-01T00:00:00Z",
@@ -503,9 +522,10 @@ class ReportingLibraryNoteTests(unittest.TestCase):
     def test_two_anchors_falling_due_at_one_instant_never_share_a_location(self) -> None:
         # Month-end clamping: cycles from 29 and 30 January both fall due 28 February.
         as_of = at(3, 10)
+        # Handed over latest anchor first, so the order printed is the compiler's own.
         recorded = (
-            *records_of(log_of(rule(MHR, at(1, 29))), as_of),
             *records_of(log_of(rule(MHR, at(1, 30))), as_of),
+            *records_of(log_of(rule(MHR, at(1, 29))), as_of),
         )
         notes = aware_notes(recorded, log_of(rule(MHR, at(1, 31))), as_of)
         self.assertEqual(
@@ -526,7 +546,8 @@ class ReportingLibraryNoteTests(unittest.TestCase):
     def test_two_windows_and_two_records_of_one_rule_each_follow_due_order(self) -> None:
         as_of = at(4, 1)
         # The record's log: late deliveries give two lapsed cycles, due 3 February and 22 March.
-        recorded = records_of(log_of(rule(MHR, at(1, 3), at(2, 22))), as_of)
+        # Handed over latest first, so the order printed is the compiler's own.
+        recorded = tuple(reversed(records_of(log_of(rule(MHR, at(1, 3), at(2, 22))), as_of)))
         # The run's log gives two others, due 1 February and 20 March, that no record carries.
         notes = aware_notes(recorded, log_of(rule(MHR, at(1, 1), at(2, 20))), as_of)
         self.assertEqual(
@@ -547,9 +568,34 @@ class ReportingLibraryNoteTests(unittest.TestCase):
         self.assertIn("fell due 2026-02-01T10:00:00Z", notes[0][2])
         self.assertIn("fell due 2026-03-20T10:00:00Z", notes[1][2])
 
+    def test_records_order_by_due_instant_before_anchor_whatever_order_they_arrive_in(
+        self,
+    ) -> None:
+        as_of = at(4, 1)
+        # One anchor under two classes: Class C falls due 24 January and Class B 10 February.
+        # A third record anchors later, 20 January, yet falls due between them, 3 February.
+        class_c = walk(log_of(rule(MRH, at(1, 10))), as_of, CertificationClass.C)
+        class_b = walk(log_of(rule(MRH, at(1, 10))), as_of, CertificationClass.B)
+        later = walk(log_of(rule(MRH, at(1, 20))), as_of, CertificationClass.C)
+        first, second, third = (
+            reporting_lapse_observations(found, ingested_at=as_of)[0]
+            for found in (class_c, later, class_b)
+        )
+        # The run's log declares no VER-TFR-MRH, so it derives no window of that rule.
+        notes = aware_notes((third, second, first), log_of(rule(MHR, at(3, 20))), as_of)
+        self.assertEqual(
+            [location for _, location, _ in notes],
+            [
+                f"reporting-lapse {MRH} 2026-01-10T10:00:00Z 2026-01-24T10:00:00Z",
+                f"reporting-lapse {MRH} 2026-01-20T10:00:00Z 2026-02-03T10:00:00Z",
+                f"reporting-lapse {MRH} 2026-01-10T10:00:00Z 2026-02-10T10:00:00Z",
+            ],
+        )
+        self.assertEqual({code for code, _, _ in notes}, {"response_gap_unmatched"})
+
 
 class ReportingMarkerTests(StoreCase):
-    """Awareness follows a reporting lapse record, never the schema marker (F-03, G1)."""
+    """Awareness follows a reporting lapse record, never the schema marker."""
 
     def report(self) -> Any:
         log = log_of(rule(MHR, datetime(2026, 7, 1, tzinfo=UTC)))

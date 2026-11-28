@@ -184,7 +184,7 @@ def compile_record_set_from_history(
         response_gap_history=gap_history,
         # Aware only once the store holds a lapsed reporting cycle, read from the observations
         # already rehydrated: the reader refuses a head that disagrees with its record, so a
-        # record of the type is a stream of this head (PR 4 plan D8, delta G2).
+        # record of the type is a stream of this head (PR 4 plan D8).
         reporting_gap_aware=(
             options.reporting is not None
             and any(

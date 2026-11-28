@@ -27,7 +27,10 @@ from test_cli import (
     ACCEPTED_EVALUATIONS,
     AVI_ARGUMENTS,
     HISTORICAL_ARGUMENTS,
+    HISTORICAL_REPORTING_ARGUMENTS,
     INGESTED_AT,
+    LAPSED_REPORTING,
+    LAPSED_REPORTING_ARGUMENTS,
     REPORT_ARGUMENTS,
     PersistedStoreTestCase,
     run,
@@ -76,25 +79,15 @@ from complyroll.reports.reporting import (
     ReportingWindow,
     derive_reporting,
 )
+from complyroll.schemas import ReportSchema, validate_bundled_report_bytes
 
 # *--- Fixtures ---*
 
 MHR = "VER-TFR-MHR"
 MRH = "VER-TFR-MRH"
 EXAMPLE_LOG = EXAMPLES / "reporting.json"
-#: A log that states one VER-TFR-MHR delivery and leaves VER-TFR-MRH out.
-LAPSED_LOG = {
-    "schema": "complyroll.reporting",
-    "schemaVersion": 1,
-    "name": "test-reporting-lapsed",
-    "rules": [
-        {
-            "ruleId": MHR,
-            "since": "2026-06-01T00:00:00Z",
-            "deliveries": [{"deliveredAt": "2026-06-25T16:00:00Z", "reference": "ticket 1"}],
-        }
-    ],
-}
+#: The `vdt-reporting-lapsed` golden's log: one VER-TFR-MHR delivery and no VER-TFR-MRH.
+LAPSED_LOG: dict[str, Any] = json.loads(LAPSED_REPORTING.read_bytes())
 JULY = datetime(2026, 7, 1, tzinfo=UTC)
 AUGUST = datetime(2026, 8, 1, tzinfo=UTC)
 SECOND = timedelta(seconds=1)
@@ -938,6 +931,7 @@ class ReportingCommandTests(unittest.TestCase):
             before = log.read_bytes()
             code, _, err = run([*self.argv("vdt"), "--reporting", str(log), "-o", str(log)])
             self.assertEqual(code, 1, msg=err)
+            self.assertIn("error: invalid_option: refusing to overwrite the input file", err)
             self.assertEqual(log.read_bytes(), before)
 
     def test_the_help_names_the_option_on_every_report(self) -> None:
@@ -996,6 +990,139 @@ class ReportingBothFormsTests(PersistedStoreTestCase):
                     self.assertEqual(outputs["store"], outputs["stateless"])
                     self.assertIn(b'"reporting": {', outputs["store"][0])
                     self.assertIn(b"## Reporting", outputs["store"][1])
+
+
+# *--- Golden ---*
+
+#: Each reporting golden, its command-line run, its report kind and its class (plan D9).
+REPORTING_GOLDENS: dict[str, tuple[Sequence[str], ReportSchema, CertificationClass]] = {
+    "historical-reporting": (
+        HISTORICAL_REPORTING_ARGUMENTS,
+        ReportSchema.HISTORICAL_ACTIVITY,
+        CertificationClass.C,
+    ),
+    "vdt-reporting-lapsed": (
+        LAPSED_REPORTING_ARGUMENTS,
+        ReportSchema.VULNERABILITY_DETAIL,
+        CertificationClass.B,
+    ),
+}
+
+
+class ReportingGoldenTests(unittest.TestCase):
+    """The two reporting goldens: one per class, so both units and both notes are in bytes."""
+
+    def golden(self, name: str) -> dict[str, Any]:
+        document: dict[str, Any] = json.loads((GOLDEN / f"{name}.json").read_text("utf-8"))
+        return document
+
+    def test_the_command_line_reproduces_each_golden_pair_and_exits_0(self) -> None:
+        for name, (argv, _, _) in REPORTING_GOLDENS.items():
+            with self.subTest(golden=name), tempfile.TemporaryDirectory() as directory:
+                json_path = Path(directory) / "report.json"
+                markdown_path = Path(directory) / "report.md"
+                code, out, err = run(
+                    [*argv, "-o", str(json_path), "--markdown", str(markdown_path)]
+                )
+                self.assertEqual(code, 0, msg=err)
+                self.assertEqual(out, "")
+                self.assertNotIn("error:", err)
+                self.assertEqual(json_path.read_bytes(), (GOLDEN / f"{name}.json").read_bytes())
+                self.assertEqual(markdown_path.read_bytes(), (GOLDEN / f"{name}.md").read_bytes())
+
+    def test_each_golden_validates_against_its_official_schema(self) -> None:
+        for name, (_, schema, _) in REPORTING_GOLDENS.items():
+            with self.subTest(golden=name):
+                result = validate_bundled_report_bytes(
+                    schema, (GOLDEN / f"{name}.json").read_bytes()
+                )
+                self.assertTrue(result.is_valid, result.issues)
+
+    def test_each_golden_names_its_class_and_its_log_by_digest(self) -> None:
+        logs = {"historical-reporting": EXAMPLE_LOG, "vdt-reporting-lapsed": LAPSED_REPORTING}
+        for name, (_, _, certification_class) in REPORTING_GOLDENS.items():
+            with self.subTest(golden=name):
+                extension = self.golden(name)["x-complyroll"]
+                log = load_reporting_log(logs[name])
+                self.assertEqual(extension["certificationClass"], certification_class.value)
+                self.assertEqual(
+                    extension["reporting"]["log"],
+                    {"name": log.name, "sha256": log.sha256, "sizeBytes": log.size_bytes},
+                )
+
+    def test_the_class_c_golden_pins_both_units_a_past_window_and_a_later_delivery(self) -> None:
+        monthly, historical = self.golden("historical-reporting")["x-complyroll"]["reporting"][
+            "clocks"
+        ]
+        self.assertEqual((monthly["status"], historical["status"]), ("current", "current"))
+        # VER-TFR-MRH is 14 days in Class C, VER-TFR-MHR a calendar month.
+        self.assertEqual(
+            (historical["anchorAt"], historical["dueAt"]),
+            ("2026-08-10T09:00:00Z", "2026-08-24T09:00:00Z"),
+        )
+        self.assertEqual(
+            (monthly["anchorAt"], monthly["dueAt"]),
+            ("2026-08-04T15:00:00Z", "2026-09-04T15:00:00Z"),
+        )
+        self.assertEqual(len(monthly["windows"]), 1)
+        self.assertIsNotNone(monthly["windows"][0]["resumedAt"])
+        self.assertEqual(
+            [item["deliveredAt"] for item in monthly["later"]], ["2026-09-02T15:00:00Z"]
+        )
+        codes = [
+            item["code"]
+            for item in self.golden("historical-reporting")["x-complyroll"]["diagnostics"]
+        ]
+        self.assertFalse([code for code in codes if code.startswith("reporting_")])
+
+    def test_the_class_b_golden_pins_an_open_lapse_its_warning_and_an_undeclared_rule(
+        self,
+    ) -> None:
+        extension = self.golden("vdt-reporting-lapsed")["x-complyroll"]
+        monthly, historical = extension["reporting"]["clocks"]
+        self.assertEqual(monthly["status"], "lapsed")
+        self.assertIsNone(monthly["windows"][-1]["resumedAt"])
+        # A calendar month in Class B, from the delivery the cycle runs from.
+        self.assertEqual(
+            (monthly["anchorAt"], monthly["dueAt"]),
+            ("2026-06-25T16:00:00Z", "2026-07-25T16:00:00Z"),
+        )
+        self.assertEqual(historical["status"], "undeclared")
+        codes = {item["code"]: item["level"] for item in extension["diagnostics"]}
+        self.assertEqual(codes["reporting_cycle_lapsed"], "warning")
+        self.assertEqual(codes["reporting_rule_undeclared"], "info")
+
+    def test_the_library_compiles_the_class_c_golden(self) -> None:
+        report = compile_historical_report(
+            list(ARTIFACTS),
+            options=with_log(load_reporting_log(EXAMPLE_LOG), period_from=None, period_to=None),
+            evaluations=load_evaluations(ACCEPTED_EVALUATIONS),
+        )
+        golden = GOLDEN / "historical-reporting"
+        self.assertEqual(report.to_json(), golden.with_suffix(".json").read_text("utf-8"))
+        self.assertEqual(report.to_markdown(), golden.with_suffix(".md").read_text("utf-8"))
+        assert_reporting_twin(self, report)
+
+    def test_the_library_compiles_the_class_b_golden(self) -> None:
+        report = compile_vdt_report(
+            list(ARTIFACTS),
+            options=with_log(
+                load_reporting_log(LAPSED_REPORTING), certification_class=CertificationClass.B
+            ),
+            evaluations=load_evaluations(EXAMPLES / "evaluations.json"),
+        )
+        golden = GOLDEN / "vdt-reporting-lapsed"
+        self.assertEqual(report.to_json(), golden.with_suffix(".json").read_text("utf-8"))
+        self.assertEqual(report.to_markdown(), golden.with_suffix(".md").read_text("utf-8"))
+        assert_reporting_twin(self, report)
+
+    def test_each_golden_is_its_base_golden_plus_the_block_and_its_notes(self) -> None:
+        bases = {"historical-reporting": "historical-fixtures"}
+        for name, base in bases.items():
+            with self.subTest(golden=name):
+                document = self.golden(name)
+                del document["x-complyroll"]["reporting"]
+                self.assertEqual(document, self.golden(base))
 
 
 if __name__ == "__main__":

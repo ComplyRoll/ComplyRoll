@@ -53,8 +53,8 @@ PROHIBITED_TEXT = {
     "escape": "ticket\x1b[31m",
     "newline": "ticket 1\n",
     "tab": "ticket\t1",
-    "zero width space": "ticket​1",
-    "right-to-left override": "ticket‮1",
+    "zero width space": "ticket" + chr(0x200B) + "1",
+    "right-to-left override": "ticket" + chr(0x202E) + "1",
 }
 
 
@@ -213,7 +213,8 @@ class ReportingLogLoaderTests(unittest.TestCase):
         self.assertEqual(monthly.deliveries[0].reference, text)
 
     def test_printable_unicode_and_inner_spaces_are_accepted_in_a_reference(self) -> None:
-        text = "rapport mensuel été 2026"
+        accented = chr(0xE9)
+        text = f"rapport mensuel {accented}t{accented} 2026"
         log = parse_reporting_log(with_delivery("reference", text))
         monthly = log.rule_for(MHR)
         assert monthly is not None

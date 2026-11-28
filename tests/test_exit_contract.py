@@ -31,7 +31,9 @@ from test_cli import (
     EXAMPLE_INVENTORY,
     FAILED_ARTIFACTS,
     HISTORICAL_ARGUMENTS,
+    HISTORICAL_REPORTING_ARGUMENTS,
     INGESTED_AT,
+    LAPSED_REPORTING_ARGUMENTS,
     PERSISTED_ARTIFACTS,
     PLANNED_ARGUMENTS,
     RECURRENCE_ARGUMENTS,
@@ -86,6 +88,8 @@ GOLDEN_RUNS: dict[str, Sequence[str]] = {
     "vdt-changes-timed": timed_changes_argv(),
     "vdt-recurrence-warning": RECURRENCE_ARGUMENTS,
     "vdt-planned-reduction-warning": PLANNED_ARGUMENTS,
+    "historical-reporting": HISTORICAL_REPORTING_ARGUMENTS,
+    "vdt-reporting-lapsed": LAPSED_REPORTING_ARGUMENTS,
 }
 #: The five system goldens, each cut by a run that records its records and exits 3.
 SYSTEM_RUNS: dict[str, Sequence[str]] = {

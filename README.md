@@ -64,6 +64,7 @@ reports, SARIF, KEV, coverage and coverage gaps, HDF, failed imports, and the Py
 | `--kev FILE` | Matches each record's CVE identifiers to a CISA KEV catalog the operator supplies and carries its due date as the `VDR-TFR-KEV` clock, without fetching anything |
 | `--inventory FILE` | Shows when detection last reached each resource the operator declares |
 | `--changes FILE`, `complyroll changes pending` | Shows whether detection reached each resource a declared change touched, and writes the resources still waiting as a document for the pipeline that owns the scanner |
+| `--reporting FILE` | Measures the `VER-TFR-MHR` monthly report and `VER-TFR-MRH` historical data cadence from the deliveries the operator declares, and warns about a reporting cycle that lapsed |
 | `--record-failed-imports` | Records an artifact that cannot be parsed or holds no usable content, or a failed scanner invocation, as a vulnerability case of its own (`VDR-CSO-FAV`), and exits 3 |
 | `--record-coverage-gaps`, `complyroll cases coverage` | Record coverage windows that closed with no verification as vulnerability cases (`VDR-CSO-FAV`), on a report run or into a store, and exit 3 |
 | `--record-change-gaps`, `complyroll cases changes` | Record change windows that closed with no verification as vulnerability cases (`VDR-CSO-FAV`), one per change, on a report run or into a store, and exit 3 |
@@ -85,6 +86,8 @@ What a result does not mean:
 - A CycloneDX SBOM with no vulnerability records, or an empty list, ingests as a NOT_REVIEWED
   observation of its subject. An inventory is not a detection, and a standalone VEX document is
   refused.
+- A current reporting clock measures the delivery the operator declares, not the report's content
+  or who received it. A provider that passes no reporting log is not measured.
 - A scanner pass may support a Key Security Indicator (KSI). It does not prove the complete KSI.
 
 ## Status

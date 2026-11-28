@@ -1,0 +1,14 @@
+{
+  "schema": "complyroll.reporting",
+  "schemaVersion": 1,
+  "name": "test-reporting-lapsed",
+  "rules": [
+    {
+      "ruleId": "VER-TFR-MHR",
+      "since": "2026-06-01T00:00:00Z",
+      "deliveries": [
+        {"deliveredAt": "2026-06-25T16:00:00Z", "reference": "ticket 1"}
+      ]
+    }
+  ]
+}

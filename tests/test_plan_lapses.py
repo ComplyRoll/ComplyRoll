@@ -553,8 +553,9 @@ class GoldenCensusTests(unittest.TestCase):
         self.assertEqual(carrying, set(WARNING_GOLDENS))
 
     def test_every_golden_plan_is_the_census_and_only_the_new_one_has_passed(self) -> None:
-        # Nine golden projections state 2026-08-28 against an as-of of 2026-08-21, and the
-        # schema examples 2026-08-25 against 2026-08-20; only the new fixture's has passed.
+        # Eleven golden projections state 2026-08-28 against an as-of of 2026-08-21, and the
+        # schema examples 2026-08-25 against 2026-08-20; only the new fixture's has passed. The
+        # two reporting goldens (ADR 0020) read the golden fixtures, so they state it too.
         plans = sorted(
             (path.name, found)
             for path in GOLDEN.glob("*.json")
@@ -563,22 +564,24 @@ class GoldenCensusTests(unittest.TestCase):
                 path.read_text(encoding="utf-8"),
             )
         )
-        nine = {
+        unpassed = {
             "historical-coverage-gaps.json",
             "historical-failed.json",
             "historical-fixtures.json",
+            "historical-reporting.json",
             "vdt-changes-replay.json",
             "vdt-changes.json",
             "vdt-coverage-gaps.json",
             "vdt-coverage.json",
             "vdt-failed.json",
             "vdt-fixtures.json",
+            "vdt-reporting-lapsed.json",
         }
         self.assertEqual(
             plans,
             sorted(
                 [
-                    *((name, "2026-08-28T16:00:00Z") for name in nine),
+                    *((name, "2026-08-28T16:00:00Z") for name in unpassed),
                     ("ver-schema-examples.json", "2026-08-25T10:00:00Z"),
                     (f"{WARNING_GOLDEN}.json", "2026-09-11T16:00:00Z"),
                     ("historical-planned-response.json", "2026-09-11T16:00:00Z"),

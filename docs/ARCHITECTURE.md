@@ -65,6 +65,12 @@ Report inputs, which are not adapters and produce no observations:
   changes` reads the inventory the same way to record change gaps, and the store keeps those gap
   records, never the inventory. No adapter for git, Terraform, Kubernetes, or a deployment record
   is built.
+- The provider's declared reporting log, supplied per run with `--reporting` as a native
+  `complyroll.reporting` document. It states when each `VER-TFR-MHR` and `VER-TFR-MRH` obligation
+  began and each delivery since, because ComplyRoll delivers neither report and cannot see a
+  delivery. It is read locally through a bounded reader, never written to the store, and reaches
+  the compiler only as a report option, so both paths derive the same clocks. The report names it
+  by the SHA-256 of the bytes that were read (ADR 0020).
 
 ### Observation ledger
 
@@ -164,6 +170,16 @@ of 2026-11-27) is derived by one pure function over a record, the evaluation the
 it, and the as-of: the report's WARNING `planned_reduction_lapsed` on both paths, and in a store
 one `VDR-CSO-FAV` system observation per case and plan, from the report's own groups and each
 case's reported evaluation, so a case no current open observation matches lapses nowhere.
+
+Reporting clocks (ADR 0020) are a pure derivation too, and read no observation.
+`reports/reporting_input.py` reads and validates the log, and `reports/reporting.py` walks each of
+the two rules from its declared start through its deliveries to as-of, with no I/O, by the rule
+coverage's walk follows and without calling it: each cycle anchors on the delivery that closed the
+one before, never on the missed due date. The record compiler derives it once, after the change
+projection, so all three projections and both entry paths publish the same block. Due dates come
+from `SelectedPolicy.reporting_deadline`, month clocks run in the policy profile's calendar zone,
+and the two rules are resolved only on a run given a log. A lapse is published and warned about,
+never recorded.
 
 Shipped projections:
 

@@ -6,6 +6,21 @@ All notable project changes will be documented here.
 
 ### Added
 
+- `report vdt`, `report avi` and `report historical` take `--reporting FILE`, a declared
+  reporting log (`complyroll.reporting` schema version 1), with and without `--db`. For
+  `VER-TFR-MHR` and `VER-TFR-MRH` it states when each obligation began (`since`, required) and
+  each delivery since (`deliveredAt`, optional `reference`). Every report of the run gains
+  `x-complyroll.reporting`, which names the log by name, SHA-256 and size and carries both clocks
+  in rule id order: status `current`, `lapsed`, `unanchored` or `undeclared`, the anchor
+  (`declared` or `delivery`), `dueAt` from the pinned dataset in the run's class and calendar
+  zone, every lapsed cycle as a window, and deliveries after `--as-of` as `later`. Each cycle
+  anchors on the actual delivery, never on the missed due date (ADR 0007 Decision 6). The
+  Markdown twin gains a Reporting section. WARNING `reporting_cycle_lapsed` names a rule whose
+  open cycle is past due and INFO `reporting_rule_undeclared` a rule the log leaves out; neither
+  changes an exit code. The log is read by a bounded reader (1 MiB, 10,000 deliveries per rule,
+  unknown keys refused) and a malformed one is refused as `invalid_input`, exit 1, nothing
+  written. No store change: the schema stays 8, and a run given no log is byte-identical to
+  before. A lapse is published and warned about, not yet recorded (ADR 0020).
 - Every report, stateless and from a store, adds one WARNING `recurrence_after_remediation` for a
   record whose disposition resolves to `remediated` and whose group holds an open artifact
   observation detected strictly after the remediation, or an open member that declares no source

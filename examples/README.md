@@ -280,7 +280,8 @@ The `--markdown` twin of each report is a rendering of the same data in a consis
 human-readable form (CDS-CSO-CBF). It is not the monthly human-readable report
 `VER-TFR-MHR`. ComplyRoll also does not schedule the retrieval cadence `VER-TFR-MRH` sets for
 historical activity (once a month for Class B, every 14 days for Class C, both SHOULD); the
-operator runs `report historical` when it is due.
+operator runs `report historical` when it is due. The cadence is still the operator's to keep,
+and ComplyRoll measures it from a declared reporting log: see "Reporting clocks" below.
 
 ## The predecessor stigroll command
 
@@ -1190,6 +1191,55 @@ inside the window, from 4 September 15:00 through 11 September 16:00, while stil
 turns the recorded lapse into a `response_gap_contradicted` note; a plan revised or closed
 afterwards leaves it standing with no note. `tests/golden/historical-planned-response.{json,md}`
 is that store's snapshot.
+
+## Reporting clocks
+
+`VER-TFR-MHR` (a human-readable activity report at least monthly, MUST) and `VER-TFR-MRH`
+(historical activity in JSON, updated monthly for Class B and every 14 days for Class C, SHOULD)
+set a reporting cadence. ComplyRoll delivers neither report and cannot see a delivery, so the
+operator states each one in a reporting log. `examples/reporting.json` is a synthetic log named
+`example-reporting-log`: the monthly obligation began on 1 May with four deliveries, and the
+historical one on 1 July with three (ADR 0020).
+
+```bash
+complyroll report historical \
+  tests/fixtures/ubuntu-host.cklb \
+  tests/fixtures/windows-host.ckl \
+  tests/fixtures/openscap-results.xml \
+  --class C \
+  --package-uri https://example.test/cpo \
+  --as-of 2026-08-21T12:00:00Z \
+  --detected-at 2026-08-01T00:00:00Z \
+  --evaluations examples/evaluations-accepted.json \
+  --reporting examples/reporting.json \
+  -o historical-reporting.json \
+  --markdown historical-reporting.md
+```
+
+These are `tests/golden/historical-reporting.json` and `.md`, byte for byte, and equal the
+`historical-fixtures` pair but for the `x-complyroll.reporting` block and a `## Reporting`
+section. Both clocks are current. The monthly clock runs from the 4 August delivery and is due
+4 September; its cycle from 28 May fell due 28 June and was delivered on 6 July, so it is listed
+as one lapsed window that resumed then. Each cycle runs from the delivery that closed the one
+before, never from the missed due date. The 2 September delivery is after the as-of, so it is
+listed as `later` and not used. The historical clock runs 14 days in Class C; its 27 July
+delivery lands exactly on its due instant and is on time. No warning is raised: a cycle that
+lapsed and was then delivered is in the block and nowhere else.
+
+The same log reads with `--db`, since no store holds one, and the store report is the stateless
+report's bytes. `tests/fixtures/reporting-lapsed.json` lists only `VER-TFR-MHR`, with one
+delivery on 25 June. Read with the first report on this page under Class B, its cycle fell due on
+25 July and nothing was delivered by the as-of, and the log leaves the historical rule out:
+
+```text
+warning: reporting_cycle_lapsed: the MUST VER-TFR-MHR reporting cycle that runs from the delivery at 2026-06-25T16:00:00Z fell due at 2026-07-25T16:00:00Z, and the log states no delivery of it by the run's as-of 2026-08-21T12:00:00Z [test-reporting-lapsed VER-TFR-MHR]
+info: reporting_rule_undeclared: the reporting log does not list VER-TFR-MRH, so its SHOULD reporting clock is not measured; list the rule with the instant its obligation began to measure it [test-reporting-lapsed VER-TFR-MRH]
+```
+
+That run is `tests/golden/vdt-reporting-lapsed.{json,md}`, and it exits 0: neither note changes
+an exit code. A run given no log publishes no block and measures nothing. A clock measures the
+operator's declared delivery only: not the report's content, who received it, or when the line
+was added to the log. A lapse is published and warned about, and not yet recorded as a case.
 
 ## Verifying the log
 

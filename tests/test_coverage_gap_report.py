@@ -27,6 +27,8 @@ from test_cli import (
     CYCLONEDX_COVERAGE_ARGUMENTS,
     EXAMPLE_INVENTORY,
     HISTORICAL_ARGUMENTS,
+    HISTORICAL_REPORTING_ARGUMENTS,
+    LAPSED_REPORTING_ARGUMENTS,
     PLANNED_ARGUMENTS,
     RECURRENCE_ARGUMENTS,
     REPORT_ARGUMENTS,
@@ -726,6 +728,8 @@ class GoldenRegistryTests(unittest.TestCase):
             "vdt-changes-timed": (timed_changes_argv(), 0),
             "vdt-recurrence-warning": (RECURRENCE_ARGUMENTS, 0),
             "vdt-planned-reduction-warning": (PLANNED_ARGUMENTS, 0),
+            "historical-reporting": (HISTORICAL_REPORTING_ARGUMENTS, 0),
+            "vdt-reporting-lapsed": (LAPSED_REPORTING_ARGUMENTS, 0),
             "vdt-failed": (failed_vdt, 3),
             "historical-failed": (failed_historical, 3),
         }

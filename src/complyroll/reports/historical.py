@@ -9,7 +9,8 @@ the per-case evaluation timeline has no slot in the official item and stays on
 `complyroll cases history`. Because both paths read only current state, the stateless
 compile and the rebuild from history produce the same bytes.
 
-ComplyRoll does not schedule the retrieval cadence the rule sets; the operator does.
+ComplyRoll does not schedule the retrieval cadence the rule sets; the operator does,
+and ComplyRoll measures it from the operator's declared reporting log (ADR 0020).
 The Markdown twin is a rendering of the same data in a consistent human-readable form
 (CDS-CSO-CBF). It is not the monthly human-readable report `VER-TFR-MHR`.
 """

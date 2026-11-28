@@ -10,7 +10,8 @@ report. Only their count is published, so a reader can reconcile this document w
 the Vulnerability Detail Report for the same period.
 
 The Markdown twin is a rendering of the same data in a consistent human-readable form
-(CDS-CSO-CBF). It is not the monthly human-readable report `VER-TFR-MHR`.
+(CDS-CSO-CBF). It is not the monthly human-readable report `VER-TFR-MHR`, whose
+cadence ComplyRoll measures from the operator's declared reporting log (ADR 0020).
 """
 
 from __future__ import annotations

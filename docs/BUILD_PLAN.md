@@ -98,8 +98,8 @@ accepted-vulnerability and historical-activity reports)
 - Provider-facing 20x Class B and Class C VDR/VER rules are selected from official type, path,
   class, affected-party, and class-variant structures.
 - Evaluation, PAIN response, and acceptance-threshold calculations carry the exact rule ID and
-  dataset provenance; golden tests cover both classes. Reporting recurrence is not calculated
-  (see the exceptions under Deliverables).
+  dataset provenance; golden tests cover both classes. Reporting recurrence was not calculated
+  in this phase (see the exceptions under Deliverables); ADR 0020 adds it in Phase 3.
 - Official Common Definitions and the three initial VER report schemas are pinned to one immutable
   `FedRAMP/schemas` commit, digest verified, resolved offline, and checked as Draft 2020-12 schemas.
 - Report validation returns deterministic, actionable JSON Pointers and complete schema
@@ -124,13 +124,14 @@ accepted-vulnerability and historical-activity reports)
 Shipped as listed, with five exceptions carried into Phase 2 as a scope change rather than
 closed as done: information resource records and response action records (the
 `InformationResource` and `ResponseAction` entities in `docs/DATA_MODEL.md` were still planned
-then), the KEV clock, the reporting recurrence clocks (the compiler emits no clock for
+then), the KEV clock, the reporting recurrence clocks (the compiler emitted no clock for
 `VER-TFR-MHR` or `VER-TFR-MRH`; ADR 0007 Decision 6 and ADR 0010 Decision 5 record that the
 cadence is the operator's), and HTML output (each report ships a Markdown twin only). The KEV
 clock has since landed with Phase 2's CISA KEV enrichment (ADR 0012), information resource
-records with ADR 0015, and response action records, read from the evaluation, with ADR 0019's
-section of 2026-11-27, so of the five only the reporting recurrence clocks (Phase 3) and HTML
-output (the unscheduled backlog) remain.
+records with ADR 0015, response action records, read from the evaluation, with ADR 0019's
+section of 2026-11-27, and the reporting recurrence clocks, measured from the operator's declared
+reporting log, with ADR 0020. The cadence is still the operator's to keep. So of the five only
+HTML output (the unscheduled backlog) remains.
 Rating changes ship as the PAIN reduction events on each vulnerability detail rather than as a
 record of their own.
 
@@ -267,7 +268,16 @@ Target: 4 to 6 weeks
   reductions (`projectedNextReduction`, `painReductionEvents`), with the action's kind, owner and
   evidence not carried. Information resource records shipped with ADR 0015, with
   `service_id`, `boundary_status` and `reachability_context` not carried because nothing reads
-  them yet. Only the recurrence clocks (the third pull request) stay open in this item.
+  them yet. **Third pull request, 2026-11-28** (ADR 0020; Kyle's rulings D1 1a, D2 2b, D3 3a,
+  D4 4a): the `VER-TFR-MHR` and `VER-TFR-MRH` recurrence clocks are Delivered, with limits named.
+  Every report given `--reporting FILE` publishes both clocks, each lapsed cycle and the
+  deliveries after its as-of, and warns about an open lapse. The facts are the operator's
+  declared reporting log, a per-run input on both paths; a run with no log has no clock; and a
+  lapse is published and warned about, not recorded. With it this carried item reads
+  **Delivered, with limits named**; the lapse record is the open line below.
+- Open, carried from the third pull request of the slice as its own line (ruling 2b): a lapsed
+  reporting cycle recorded as the fourth response gap kind, in a store, by a fourth pull
+  request.
 - Carried from Phase 2 as a scope change, 2026-11-14: an initial cloud, container, or CSPM JSON
   adapter selected from design-partner demand.
 - Versioned validation definitions with objectives, scope, schedule, code reference, and explicit

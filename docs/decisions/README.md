@@ -81,3 +81,8 @@ read a record's amendments before relying on it.
   cases in a schema 7 store. Its section of 2026-11-27 adds the lapsed planned response: every
   report warns when a record's own planned reduction passed unrecorded, and `cases response-gaps`
   records it in a schema 8 store; response action records are read from the evaluation.
+- [ADR 0020: Reporting recurrence clocks](0020-reporting-recurrence-clocks.md): a declared
+  reporting log is a per-run report input on both paths, read by digest, whose deliveries anchor
+  the `VER-TFR-MHR` and `VER-TFR-MRH` clocks from the pinned dataset by the rule coverage's walk
+  follows; every report publishes both clocks and each lapsed cycle and warns about an open one,
+  with no store change.

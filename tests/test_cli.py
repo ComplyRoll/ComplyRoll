@@ -150,6 +150,22 @@ COVERAGE_ARGUMENTS = (*REPORT_ARGUMENTS, "--inventory", str(EXAMPLE_INVENTORY))
 TIMED_INVENTORY = FIXTURES / "inventory-timed.json"
 TIMED_ARTIFACTS = (str(FIXTURES / "codeql-repo.sarif"), str(FIXTURES / "clean-run.sarif"))
 TIMED_AS_OF = "2026-09-03T12:00:00Z"
+#: The synthetic reporting log the `historical-reporting` golden was cut with (ADR 0020).
+EXAMPLE_REPORTING = EXAMPLES / "reporting.json"
+#: The `historical-reporting` run: the `historical-fixtures` run plus the example log, Class C.
+HISTORICAL_REPORTING_ARGUMENTS = (*HISTORICAL_ARGUMENTS, "--reporting", str(EXAMPLE_REPORTING))
+#: A log with one VER-TFR-MHR delivery whose cycle lapsed by the golden as-of, and no
+#: VER-TFR-MRH; a test fixture, so `examples/reporting.json` stays the one walkthrough log.
+LAPSED_REPORTING = FIXTURES / "reporting-lapsed.json"
+#: The `vdt-reporting-lapsed` run: the `vdt-fixtures` run under Class B plus the lapsed log.
+LAPSED_REPORTING_ARGUMENTS = (
+    *REPORT_ARGUMENTS[:5],
+    "--class",
+    "B",
+    *REPORT_ARGUMENTS[7:],
+    "--reporting",
+    str(LAPSED_REPORTING),
+)
 #: The synthetic change file the `vdt-changes` golden was cut with (ADR 0018).
 EXAMPLE_CHANGES = EXAMPLES / "changes.json"
 #: The `vdt-changes` run: the `vdt-coverage` run plus the example change file.
@@ -1348,6 +1364,8 @@ class RecordFailedImportsTests(unittest.TestCase):
             "vdt-changes-timed": timed_changes_argv(),
             "vdt-recurrence-warning": RECURRENCE_ARGUMENTS,
             "vdt-planned-reduction-warning": PLANNED_ARGUMENTS,
+            "historical-reporting": HISTORICAL_REPORTING_ARGUMENTS,
+            "vdt-reporting-lapsed": LAPSED_REPORTING_ARGUMENTS,
         }
         compiled = {
             "vdt-sarif": compile_sarif_golden(record_failed_imports=True),

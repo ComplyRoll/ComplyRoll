@@ -1950,6 +1950,24 @@ def _records_carry(count: int) -> str:
 # *--- Reporting ---*
 
 
+def derive_report_reporting(
+    log: ReportingLog, profile: CertificationProfile, as_of: datetime
+) -> ReportingResult:
+    """Derive the reporting block a report of this log carries, as the report derives it.
+
+    `cases response-gaps --reporting` records the lapsed windows of exactly this projection
+    (ADR 0020, section of 2026-11-28): the policy the profile selects from the pinned dataset and
+    the same `reporting_rule_unavailable` refusal when it lacks a reporting rule.
+    """
+
+    if not isinstance(log, ReportingLog):
+        raise TypeError("log must be a ReportingLog")
+    if not isinstance(profile, CertificationProfile):
+        raise TypeError("profile must be a CertificationProfile")
+    require_aware(as_of, "as_of")
+    return _reporting(log, select_policy(load_bundled_rule_source_snapshot(), profile), as_of)
+
+
 def _reporting(log: ReportingLog, policy: SelectedPolicy, as_of: datetime) -> ReportingResult:
     """Return the reporting projection, or stop the run when the policy lacks a reporting rule.
 
@@ -2772,4 +2790,5 @@ __all__ = [
     "derive_changes_from_artifacts",
     "derive_request_changes",
     "derive_report_coverage",
+    "derive_report_reporting",
 ]

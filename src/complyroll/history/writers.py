@@ -91,10 +91,17 @@ from complyroll.reports.records import (
     coverage_diagnostics,
     derive_report_changes,
     derive_report_coverage,
+    derive_report_reporting,
     derive_report_response_gaps,
+    reporting_diagnostics,
 )
 from complyroll.reports.replay import case_evaluations
-from complyroll.reports.response_gaps import RECURRENCE_SOURCE_TYPE, recurrence_slot
+from complyroll.reports.reporting_input import ReportingLog
+from complyroll.reports.response_gaps import (
+    RECURRENCE_SOURCE_TYPE,
+    recurrence_slot,
+    reporting_lapse_observations,
+)
 from complyroll.store import EventRecord
 from complyroll.store.sqlite import shown
 
@@ -260,13 +267,16 @@ class ResponseGapOutcome:
 
     `recorded` is each response gap this call wrote and `already_recorded` each one whose stream
     the store already held, both in derivation order: recurrences by case and then by detection,
-    then lapses by case, then lapsed plans by case and then by planned time. A gap already
-    recorded keeps the payload its stream was first written with, so its entry here is this
-    run's rebuild of it, under the same id.
+    then lapses by case, then lapsed plans by case and then by planned time, then lapsed
+    reporting cycles by rule and then by due instant. A gap already recorded keeps the payload
+    its stream was first written with, so its entry here is this run's rebuild of it, under the
+    same id. `diagnostics` are the notes the reporting derivation raised, which a report given
+    the same log raises too; a run given no reporting log has none (ADR 0020).
     """
 
     recorded: tuple[Observation, ...]
     already_recorded: tuple[Observation, ...]
+    diagnostics: tuple[ReportDiagnostic, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -999,6 +1009,7 @@ def record_response_gaps(
     profile: CertificationProfile,
     as_of: datetime,
     metadata: EventMetadata,
+    reporting: ReportingLog | None = None,
 ) -> ResponseGapOutcome:
     """Record each response gap the store's state shows at `as_of`, once and atomically.
 
@@ -1014,15 +1025,23 @@ def record_response_gaps(
     is recorded only by a run that finds its case untimed, so an attestation made before any run
     prevents it, and a plan only by a run past its planned time that finds it unmet.
 
+    With `reporting`, a declared reporting log, each lapsed reporting cycle the report's own
+    reporting derivation finds at `as_of` is recorded too, after the plan lapses (ADR 0020,
+    section of 2026-11-28). Without it no reporting clock runs and the run is what it was before.
+
     The run is one store transaction, so a later failure rolls it back; a caller that supplies
     the transaction and catches the error owns that rollback.
     """
 
     if not isinstance(profile, CertificationProfile):
         raise TypeError("profile must be a CertificationProfile")
+    if reporting is not None and not isinstance(reporting, ReportingLog):
+        raise TypeError("reporting must be a ReportingLog")
     _require_aware(as_of, "as_of")
     with _transaction_scope(repository):
-        return _record_response_gaps(repository, profile=profile, as_of=as_of, metadata=metadata)
+        return _record_response_gaps(
+            repository, profile=profile, as_of=as_of, metadata=metadata, reporting=reporting
+        )
 
 
 def _record_response_gaps(
@@ -1031,6 +1050,7 @@ def _record_response_gaps(
     profile: CertificationProfile,
     as_of: datetime,
     metadata: EventMetadata,
+    reporting: ReportingLog | None,
 ) -> ResponseGapOutcome:
     """Derive the gaps and write the streams the store lacks, inside the transaction."""
 
@@ -1046,6 +1066,13 @@ def _record_response_gaps(
         as_of,
         evaluations=evaluations,
     )
+    notes: tuple[ReportDiagnostic, ...] = ()
+    if reporting is not None:
+        # The report's own derivation of the same log, so a run records exactly the windows a
+        # report's block lists, and prints the notes that report raises.
+        clocks = derive_report_reporting(reporting, profile, as_of)
+        gaps = (*gaps, *reporting_lapse_observations(clocks, ingested_at=as_of))
+        notes = tuple(reporting_diagnostics(clocks))
     # K1: a failed remediation and resource is recorded once, so a recurrence whose slot a stored
     # record already holds is that record, whatever detection this run finds earliest.
     slots = {
@@ -1083,7 +1110,8 @@ def _record_response_gaps(
     _refuse_response_gap_collisions(observations, recorded, evaluations)
     for gap in recorded:
         # The head type is the record's kind's: a plan lapse opens with its own head, which
-        # marks the store schema 8 (ADR 0019, section of 2026-11-27).
+        # marks the store schema 8 (ADR 0019, section of 2026-11-27), and a reporting lapse with
+        # its own, which marks 9 (ADR 0020, section of 2026-11-28).
         repository.append_batch(
             response_gap_stream_id_of(gap),
             (
@@ -1094,7 +1122,9 @@ def _record_response_gaps(
             ),
             expected_version=0,
         )
-    return ResponseGapOutcome(recorded=tuple(recorded), already_recorded=tuple(already))
+    return ResponseGapOutcome(
+        recorded=tuple(recorded), already_recorded=tuple(already), diagnostics=notes
+    )
 
 
 @dataclass(frozen=True, slots=True)

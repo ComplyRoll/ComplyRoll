@@ -187,6 +187,7 @@ def project_vdt(record_set: CompiledRecordSet) -> CompiledVdtReport:
         change_gaps=record_set.change_gaps,
         change_gap_records=record_set.change_gap_records,
         reporting=record_set.reporting,
+        reporting_gap_records=record_set.reporting_gap_records,
     )
     document = _build_document(tuple(records), metadata, tuple(diagnostics))
     validation = validate_document(ReportSchema.VULNERABILITY_DETAIL, document)

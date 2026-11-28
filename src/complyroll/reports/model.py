@@ -25,7 +25,7 @@ from .coverage import CoverageResult, CoverageWindow
 from .evaluations import EvaluationInput, record_label
 from .inventory import Inventory
 from .kev import KevCatalog, KevClock
-from .reporting import ReportingResult
+from .reporting import ReportingResult, ReportingWindow
 from .reporting_input import ReportingLog
 
 # NOTE: `changes` imports `ReportDiagnostic` from this module, so its projection is a
@@ -593,6 +593,7 @@ class ReportMetadata:
     change_gaps: tuple[str, ...] = ()
     change_gap_records: Mapping[ChangeObligation, str | None] | None = None
     reporting: ReportingResult | None = None
+    reporting_gap_records: Mapping[ReportingWindow, str | None] | None = None
 
     @property
     def attestation(self) -> datetime | None:
@@ -647,6 +648,9 @@ class CompiledRecordSet:
     gap fields: the second maps each obligation row whose window closed, and only those, and
     only a change-gap-aware compile sets it (ADR 0018). `reporting` is the reporting projection
     when the options carry a reporting log, published whole at as-of on both paths (ADR 0020).
+    Only a reporting-gap-aware compile, from a store that recorded a reporting lapse, sets
+    `reporting_gap_records`: each lapsed window mapped to the tracking id of the record carrying
+    it, or to None when the set holds none (ADR 0020, section of 2026-11-28).
     """
 
     records: tuple[CompiledVulnerability, ...]
@@ -664,6 +668,7 @@ class CompiledRecordSet:
     change_gaps: tuple[str, ...] = ()
     change_gap_records: Mapping[ChangeObligation, str | None] | None = None
     reporting: ReportingResult | None = None
+    reporting_gap_records: Mapping[ReportingWindow, str | None] | None = None
 
 
 # *--- Helper Functions ---*

@@ -10,9 +10,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 import unittest
-from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -324,11 +322,6 @@ class ReportingLapseListingTests(StoreCase):
             any(row.startswith(PLANNED_CASE) and row.rstrip().endswith("-") for row in rows),
             msg=out,
         )
-
-
-def schema_of(database: Path) -> int:
-    with closing(sqlite3.connect(database)) as connection:
-        return int(connection.execute("PRAGMA user_version").fetchone()[0])
 
 
 if __name__ == "__main__":

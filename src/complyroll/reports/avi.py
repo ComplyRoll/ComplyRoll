@@ -154,6 +154,7 @@ def project_avi(record_set: CompiledRecordSet) -> CompiledAviReport:
         change_gaps=record_set.change_gaps,
         change_gap_records=record_set.change_gap_records,
         reporting=record_set.reporting,
+        reporting_gap_records=record_set.reporting_gap_records,
     )
     document = _build_avi_document(
         tuple(reported), metadata, tuple(diagnostics), active_not_reported=active

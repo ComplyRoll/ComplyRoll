@@ -72,6 +72,13 @@ _RECORDED_WINDOW_NOTE = (
     "here even when this report does not select the record, such as one detected after the "
     "report period."
 )
+#: The Lapsed reporting cycles subsection of a reporting-gap-aware run opens with this, for the
+#: same reason (ADR 0020, section of 2026-11-28).
+_RECORDED_CYCLE_NOTE = (
+    "A recorded cycle is a VDR-CSO-FAV system record of this run and names its tracking ID here "
+    "even when this report does not select the record, such as one detected after the report "
+    "period."
+)
 #: The Obligations subsection of a change-gap-aware run opens with this, for the same reason,
 #: and because a row whose window is still open has nothing to record (ADR 0018).
 _RECORDED_ROW_NOTE = (
@@ -762,17 +769,30 @@ def write_reporting(write: Callable[[str], None], metadata: ReportMetadata) -> N
     write("### Lapsed reporting cycles")
     write("")
     windows = [(clock, window) for clock in reporting.clocks for window in clock.windows]
+    # Only a reporting-gap-aware run grows the table, so every earlier twin keeps its bytes.
+    gap_records = metadata.reporting_gap_records
     if not windows:
         write("No reporting cycle lapsed.")
     else:
-        write("| Rule | Anchor | Anchored at | Due at | Resumed at | Reference |")
-        write("|---|---|---|---|---|---|")
+        header = "| Rule | Anchor | Anchored at | Due at | Resumed at | Reference |"
+        rule = "|---|---|---|---|---|---|"
+        if gap_records is not None:
+            write(_RECORDED_CYCLE_NOTE)
+            write("")
+            header += " Recorded | Tracking ID |"
+            rule += "---|---|"
+        write(header)
+        write(rule)
         for clock, window in windows:
-            write(
+            line = (
                 f"| {clock.rule_id} | {window.anchor.value} | {iso(window.anchor_at)} "
                 f"| {iso(window.due_at)} | {_optional_iso(window.resumed_at)} "
                 f"| {_optional_cell(window.reference)} |"
             )
+            if gap_records is not None:
+                tracking_id = gap_records[window]
+                line += f" {_flag(tracking_id is not None)} | {_cell(tracking_id or 'n/a')} |"
+            write(line)
     write("")
 
     write("### Deliveries after as-of")

@@ -1,9 +1,9 @@
 # ******************************************************************************
 # *Title: Response Gaps*
 # *Author: Kyle Versluis*
-# *Description: Find failed remediations, lapsed attestations and lapsed plans.*
+# *Description: Find failed remediations and lapsed attestations, plans, reports.*
 # ******************************************************************************
-"""Response gaps: a failed remediation, a lapsed attestation, a lapsed plan (ADR 0019)."""
+"""Response gaps: a failed remediation, a lapsed attestation, plan or report (ADR 0019, 0020)."""
 
 # *--- Imports ---*
 
@@ -25,9 +25,11 @@ from complyroll.models import (
     ResourceRef,
     SourceSeverity,
 )
-from complyroll.policy import SelectedPolicy
+from complyroll.policy import REPORTING_RULE_IDS, SelectedPolicy
 
 from .evaluations import EvaluationInput, PainReductionEvent
+from .reporting import ReportingResult, ReportingWindow
+from .reporting_input import ReportingLog
 
 # *--- Configuration ---*
 
@@ -124,6 +126,38 @@ PLAN_LAPSE_METADATA_KEYS = (
     "plan.caseTrackingId",
     "plan.estimatedAt",
     "plan.targetRating",
+)
+#: The identity of a lapsed reporting cycle (ADR 0020, section of 2026-11-28). Its resource is
+#: the rule it measures, and its key that rule, the cycle's anchor instant and its due instant,
+#: so one missed cycle is one record and one case (ruling R1 1a).
+REPORTING_LAPSE_SOURCE_TYPE = "complyroll.reporting-cycle"
+REPORTING_LAPSE_SOURCE_TOOL = "complyroll"
+REPORTING_LAPSE_PARSER_NAME = "complyroll.reporting-cycle"
+REPORTING_LAPSE_PARSER_VERSION = "1"
+REPORTING_LAPSE_RECORD_ID = "reporting-lapse"
+REPORTING_LAPSE_RESOURCE_TYPE = "logical"
+REPORTING_LAPSE_RESOURCE_PREFIX = "reporting/"
+#: The fixed middle of a reporting lapse context key, `<rule id>:cycle:<anchor>:<due>`.
+REPORTING_LAPSE_KEY_MARK = "cycle"
+# NOTE: "declared" and "by then" keep the title true when a late delivery is added to the log.
+REPORTING_LAPSE_TITLE = (
+    "{rule} reporting cycle from {anchor_at} fell due {due_at} with no delivery declared by then "
+    f"({RESPONSE_GAP_RULE})"
+)
+REPORTING_LAPSE_DESCRIPTION = (
+    "The declared reporting log listed no delivery inside this cycle; this records a missed "
+    "reporting cycle as the operator's log states it, a failure of the response process, not a "
+    "weakness in a resource."
+)
+#: Always all six, so an audit checks one key set. The anchoring delivery's reference and the
+#: log's name are operator text and are not recorded.
+REPORTING_LAPSE_METADATA_KEYS = (
+    "reporting.anchor",
+    "reporting.anchorAt",
+    "reporting.dueAt",
+    "reporting.force",
+    "reporting.logSha256",
+    "reporting.rule",
 )
 
 # A correlation v0 tracking id, spelled here because the report layer cannot import the
@@ -847,6 +881,106 @@ def plan_lapse_disproof(
     return met[0] if met else None
 
 
+def reporting_lapse_context_key(rule_id: str, anchor_at: datetime, due_at: datetime) -> str:
+    """Return `<rule id>:cycle:<anchor>:<due>`: one case per lapsed reporting cycle (R1 1a).
+
+    Both instants are written as every response gap instant is, so two offsets of one instant
+    are one key. The anchor sits in the key so an edited log cannot hand a record to another
+    cycle that falls due at the same instant.
+    """
+
+    if rule_id not in REPORTING_RULE_IDS:
+        raise ValueError(f"{rule_id!r} is not a reporting rule")
+    anchored = _utc(anchor_at, "anchor_at")
+    due = _utc(due_at, "due_at")
+    if due <= anchored:
+        raise ValueError("a reporting cycle falls due after its anchor")
+    return f"{rule_id}:{REPORTING_LAPSE_KEY_MARK}:{_instant(anchored)}:{_instant(due)}"
+
+
+def reporting_lapse_resource(rule_id: str) -> ResourceRef:
+    """Return the resource a reporting lapse names: `logical:reporting/<rule id>`."""
+
+    if rule_id not in REPORTING_RULE_IDS:
+        raise ValueError(f"{rule_id!r} is not a reporting rule")
+    return ResourceRef(
+        resource_id=f"{REPORTING_LAPSE_RESOURCE_PREFIX}{rule_id}",
+        resource_type=REPORTING_LAPSE_RESOURCE_TYPE,
+    )
+
+
+def reporting_lapse_observation(
+    window: ReportingWindow, *, log: ReportingLog, ingested_at: datetime
+) -> Observation:
+    """Build the one system record of a lapsed reporting cycle, named by its own id (D1).
+
+    Identity depends on the rule, the cycle's anchor instant and its due instant only: never on
+    the ingest time, the as-of, the anchor's kind, the force, the class or the log's digest, so
+    a cycle recorded while open and later delivered late is the same record.
+    """
+
+    if not isinstance(window, ReportingWindow):
+        raise TypeError("window must be a ReportingWindow")
+    if not isinstance(log, ReportingLog):
+        raise TypeError("log must be a ReportingLog")
+    anchored = _utc(window.anchor_at, "anchor_at")
+    due = _utc(window.due_at, "due_at")
+    context_key = reporting_lapse_context_key(window.rule_id, anchored, due)
+    anchor_text = _instant(anchored)
+    due_text = _instant(due)
+    metadata = {
+        "reporting.rule": window.rule_id,
+        "reporting.force": window.deadline.force.value,
+        "reporting.anchor": window.anchor.value,
+        "reporting.anchorAt": anchor_text,
+        "reporting.dueAt": due_text,
+        "reporting.logSha256": log.sha256,
+    }
+    observation = Observation(
+        observation_id="pending",
+        source_type=REPORTING_LAPSE_SOURCE_TYPE,
+        source_tool=REPORTING_LAPSE_SOURCE_TOOL,
+        parser_name=REPORTING_LAPSE_PARSER_NAME,
+        parser_version=REPORTING_LAPSE_PARSER_VERSION,
+        source_record_id=REPORTING_LAPSE_RECORD_ID,
+        resource=reporting_lapse_resource(window.rule_id),
+        observed_at=due,
+        ingested_at=ingested_at,
+        disposition=ObservationDisposition.OPEN,
+        source_severity=SourceSeverity.UNKNOWN,
+        title=REPORTING_LAPSE_TITLE.format(
+            rule=window.rule_id, anchor_at=anchor_text, due_at=due_text
+        ),
+        description=REPORTING_LAPSE_DESCRIPTION,
+        source_artifact_digest="",
+        source_artifact_name="",
+        source_identifiers=(),
+        source_metadata=tuple(sorted(metadata.items())),
+        evidence_ids=(f"sha256:{log.sha256}",),
+        context_key=context_key,
+        origin=ObservationOrigin.SYSTEM,
+    )
+    return replace(observation, observation_id=observation.derived_observation_id)
+
+
+def reporting_lapse_observations(
+    result: ReportingResult, *, ingested_at: datetime
+) -> tuple[Observation, ...]:
+    """Return one record per lapsed window of the result, by rule and then by due instant.
+
+    A window a late delivery resumed and the open lapsed cycle both record, since each is a
+    cycle that fell due with no delivery by then.
+    """
+
+    if not isinstance(result, ReportingResult):
+        raise TypeError("result must be a ReportingResult")
+    return tuple(
+        reporting_lapse_observation(window, log=result.log, ingested_at=ingested_at)
+        for clock in result.clocks
+        for window in clock.windows
+    )
+
+
 # *--- Helper Functions ---*
 
 
@@ -1033,6 +1167,17 @@ __all__ = [
     "RECURRENCE_SOURCE_TOOL",
     "RECURRENCE_SOURCE_TYPE",
     "RECURRENCE_TITLE",
+    "REPORTING_LAPSE_DESCRIPTION",
+    "REPORTING_LAPSE_KEY_MARK",
+    "REPORTING_LAPSE_METADATA_KEYS",
+    "REPORTING_LAPSE_PARSER_NAME",
+    "REPORTING_LAPSE_PARSER_VERSION",
+    "REPORTING_LAPSE_RECORD_ID",
+    "REPORTING_LAPSE_RESOURCE_PREFIX",
+    "REPORTING_LAPSE_RESOURCE_TYPE",
+    "REPORTING_LAPSE_SOURCE_TOOL",
+    "REPORTING_LAPSE_SOURCE_TYPE",
+    "REPORTING_LAPSE_TITLE",
     "RESPONSE_GAP_RULE",
     "Remediation",
     "RemediationRecurrence",
@@ -1059,5 +1204,9 @@ __all__ = [
     "recurrence_observations",
     "remediation_recurrence",
     "remediation_recurrences",
+    "reporting_lapse_context_key",
+    "reporting_lapse_observation",
+    "reporting_lapse_observations",
+    "reporting_lapse_resource",
     "timed_group_ids",
 ]

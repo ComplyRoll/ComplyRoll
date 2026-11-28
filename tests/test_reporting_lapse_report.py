@@ -1,7 +1,7 @@
 # ******************************************************************************
 # *Title: Reporting Lapse Report Tests*
 # *Author: Kyle Versluis*
-# *Description: How a report reads a store that recorded a lapsed reporting cycle.*
+# *Description: How a report reads a store holding a lapsed reporting cycle.*
 # ******************************************************************************
 """Tests for the reporting-gap-aware report and its three notes (ADR 0020, PR 4 plan D8, D9)."""
 
@@ -11,16 +11,19 @@ from __future__ import annotations
 
 import json
 import unittest
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
 from test_cli import PLANNED_ARTIFACT, run
-from test_reporting import MHR, MRH, log_of, walk
+from test_reporting import MHR, MRH, log_of, rule, walk
 from test_reporting_lapse_history import LOG_DOCUMENT
 from test_reporting_lapse_history import StoreCase as HistoryCase
 from test_reports import options
 
+from complyroll.models import ObservationDisposition
 from complyroll.reports import DetectionAttestation, compile_record_set
+from complyroll.reports.response_gaps import reporting_lapse_observations
 from complyroll.schemas import ReportSchema, validate_bundled_report_bytes
 
 # *--- Fixtures ---*
@@ -196,6 +199,31 @@ class ReportingAwarenessTests(ReportCase):
                 reporting_gap_aware=True,
             )
         result = walk(log_of(*LOG_DOCUMENT["rules"]), datetime(2026, 9, 15, 12, 0, tzinfo=UTC))
+        # A record no compiled case carries, such as one a library caller hands in with another
+        # disposition, is read by no note even when no window derives it: here a cycle from
+        # 1 July, which this log, declared from 1 August, never runs.
+        earlier = walk(log_of(rule(MHR, datetime(2026, 7, 1, tzinfo=UTC))), result.as_of)
+        stray = reporting_lapse_observations(earlier, ingested_at=result.as_of)[0]
+        self.assertNotEqual(stray.context_key, MHR_KEY)
+        moved = replace(stray, disposition=ObservationDisposition.PASS)
+        moved = replace(moved, observation_id=moved.derived_observation_id)
+        record_set = compile_record_set(
+            artifacts=(),
+            observations=(moved,),
+            ingest_diagnostics=(),
+            evaluations_by_tracking_id={},
+            attestation=DetectionAttestation(),
+            options=replace(
+                options(as_of=result.as_of, detected_at=None, period_from=None, period_to=None),
+                reporting=result.log,
+            ),
+            reporting_gap_aware=True,
+        )
+        self.assertEqual(record_set.records, ())
+        self.assertEqual(
+            [item.code for item in record_set.diagnostics if item.code in DIVERGENCE_CODES],
+            ["response_gap_unrecorded", "response_gap_unrecorded"],
+        )
         with self.assertRaisesRegex(ValueError, "every window of the result"):
             result.to_dict(gap_records={result.windows[0]: None})
         self.assertEqual(len(result.windows), 2)

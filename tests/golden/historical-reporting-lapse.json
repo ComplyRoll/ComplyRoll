@@ -1,0 +1,248 @@
+{
+  "acceptedVulnerabilities": [],
+  "activeVulnerabilities": [
+    {
+      "detection": {
+        "detectedAt": "2026-09-01T00:00:00Z",
+        "detectionSource": "complyroll"
+      },
+      "overdueStatus": {
+        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-01T00:00:00Z and closed 2026-09-06T00:00:00Z with no evaluation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "isOverdue": true
+      },
+      "providerTrackingId": "case-4b763048451b645c",
+      "vulnerabilityDescription": "reporting-lapse: VER-TFR-MHR reporting cycle from 2026-08-01T00:00:00Z fell due 2026-09-01T00:00:00Z with no delivery declared by then (VDR-CSO-FAV)",
+      "x-complyroll": {
+        "deadlines": [
+          {
+            "anchor": "detection",
+            "dueAt": "2026-09-06T00:00:00Z",
+            "force": "SHOULD",
+            "ruleId": "VER-TFR-EVU",
+            "ruleName": "Evaluate Vulnerabilities Quickly",
+            "satisfied": false,
+            "startAt": "2026-09-01T00:00:00Z",
+            "timeframe": {
+              "amount": 5,
+              "unit": "days"
+            }
+          }
+        ],
+        "detectedAtSource": "system",
+        "evaluator": null,
+        "observationIds": [
+          "obs-adbc8c60f6778d503baa4c926f1ded0482ba253563a9f7b62c7ef2bcfbbacdf0"
+        ],
+        "rationale": null,
+        "remediated": false,
+        "resources": [
+          {
+            "resourceId": "reporting/VER-TFR-MHR",
+            "resourceType": "logical"
+          }
+        ],
+        "sourceIdentifiers": [],
+        "untimestampedObservationIds": []
+      }
+    },
+    {
+      "detection": {
+        "detectedAt": "2026-08-24T00:00:00Z",
+        "detectionSource": "complyroll"
+      },
+      "overdueStatus": {
+        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-08-24T00:00:00Z and closed 2026-08-29T00:00:00Z with no evaluation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "isOverdue": true
+      },
+      "providerTrackingId": "case-b3626b970bc997b0",
+      "vulnerabilityDescription": "reporting-lapse: VER-TFR-MRH reporting cycle from 2026-08-10T00:00:00Z fell due 2026-08-24T00:00:00Z with no delivery declared by then (VDR-CSO-FAV)",
+      "x-complyroll": {
+        "deadlines": [
+          {
+            "anchor": "detection",
+            "dueAt": "2026-08-29T00:00:00Z",
+            "force": "SHOULD",
+            "ruleId": "VER-TFR-EVU",
+            "ruleName": "Evaluate Vulnerabilities Quickly",
+            "satisfied": false,
+            "startAt": "2026-08-24T00:00:00Z",
+            "timeframe": {
+              "amount": 5,
+              "unit": "days"
+            }
+          }
+        ],
+        "detectedAtSource": "system",
+        "evaluator": null,
+        "observationIds": [
+          "obs-c1e2ed57b0ce65013676d0bc99d2767444281e612cecff791d2ad00165d735f0"
+        ],
+        "rationale": null,
+        "remediated": false,
+        "resources": [
+          {
+            "resourceId": "reporting/VER-TFR-MRH",
+            "resourceType": "logical"
+          }
+        ],
+        "sourceIdentifiers": [],
+        "untimestampedObservationIds": []
+      }
+    },
+    {
+      "detection": {
+        "detectedAt": "2026-09-02T10:15:00Z",
+        "detectionSource": "Trivy"
+      },
+      "overdueStatus": {
+        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-02T10:15:00Z and closed 2026-09-07T10:15:00Z with no evaluation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "isOverdue": true
+      },
+      "providerTrackingId": "case-748ec5056f5557ed",
+      "vulnerabilityDescription": "CVE-2099-0101: example-json: synthetic flaw for recurrence tests",
+      "x-complyroll": {
+        "deadlines": [
+          {
+            "anchor": "detection",
+            "dueAt": "2026-09-07T10:15:00Z",
+            "force": "SHOULD",
+            "ruleId": "VER-TFR-EVU",
+            "ruleName": "Evaluate Vulnerabilities Quickly",
+            "satisfied": false,
+            "startAt": "2026-09-02T10:15:00Z",
+            "timeframe": {
+              "amount": 5,
+              "unit": "days"
+            }
+          }
+        ],
+        "detectedAtSource": "artifact",
+        "evaluator": null,
+        "observationIds": [
+          "obs-5d3d36f638f2f652f25ede282b6db91fa395458f6d5619a69a678387da78d28c"
+        ],
+        "rationale": null,
+        "remediated": false,
+        "resources": [
+          {
+            "resourceId": "registry.example.test/recurrence/api:1.4.0/usr/lib/libexample-json.so.2",
+            "resourceType": "image"
+          }
+        ],
+        "sourceIdentifiers": [
+          "CVE-2099-0101"
+        ],
+        "untimestampedObservationIds": []
+      }
+    }
+  ],
+  "certificationPackageOverviewUri": "https://example.test/cpo",
+  "generatedAt": "2026-09-15T12:00:00Z",
+  "x-complyroll": {
+    "artifacts": [
+      {
+        "name": "recurrence-api-before.sarif",
+        "observationCount": 1,
+        "parser": "complyroll.sarif",
+        "parserVersion": "2",
+        "sha256": "064a704afcef4ade8dc0dc3fa1c126f24298e1fc1f9f4d831f086be5a4966b05",
+        "sizeBytes": 2944
+      }
+    ],
+    "calendarTimezone": "UTC",
+    "certificationClass": "C",
+    "detectionTimeAttestation": null,
+    "diagnostics": [
+      {
+        "code": "reporting_cycle_lapsed",
+        "level": "warning",
+        "location": "recorded-reporting-log VER-TFR-MHR",
+        "message": "the first MUST VER-TFR-MHR reporting cycle, which runs from the obligation's declared start at 2026-08-01T00:00:00Z, fell due at 2026-09-01T00:00:00Z, and the log states no delivery of it by the run's as-of 2026-09-15T12:00:00Z"
+      },
+      {
+        "code": "reporting_cycle_lapsed",
+        "level": "warning",
+        "location": "recorded-reporting-log VER-TFR-MRH",
+        "message": "the SHOULD VER-TFR-MRH reporting cycle that runs from the delivery at 2026-08-10T00:00:00Z fell due at 2026-08-24T00:00:00Z, and the log states no delivery of it by the run's as-of 2026-09-15T12:00:00Z"
+      }
+    ],
+    "disclaimer": "Generated by ComplyRoll; informational; not a FedRAMP® determination; the provider remains responsible for compliance with the FedRAMP Consolidated Rules for 2026.",
+    "generatedAt": "2026-09-15T12:00:00Z",
+    "generator": {
+      "name": "complyroll",
+      "version": "0.5.0a0"
+    },
+    "parserVersions": {
+      "complyroll.reporting-cycle": "1",
+      "complyroll.sarif": "2"
+    },
+    "reporting": {
+      "asOf": "2026-09-15T12:00:00Z",
+      "clocks": [
+        {
+          "anchor": "declared",
+          "anchorAt": "2026-08-01T00:00:00Z",
+          "dueAt": "2026-09-01T00:00:00Z",
+          "force": "MUST",
+          "later": [],
+          "reference": null,
+          "ruleId": "VER-TFR-MHR",
+          "since": "2026-08-01T00:00:00Z",
+          "status": "lapsed",
+          "windows": [
+            {
+              "anchor": "declared",
+              "anchorAt": "2026-08-01T00:00:00Z",
+              "dueAt": "2026-09-01T00:00:00Z",
+              "recorded": true,
+              "reference": null,
+              "resumedAt": null,
+              "trackingId": "case-4b763048451b645c"
+            }
+          ]
+        },
+        {
+          "anchor": "delivery",
+          "anchorAt": "2026-08-10T00:00:00Z",
+          "dueAt": "2026-08-24T00:00:00Z",
+          "force": "SHOULD",
+          "later": [],
+          "reference": "SYNTHETIC feed update 1",
+          "ruleId": "VER-TFR-MRH",
+          "since": "2026-08-01T00:00:00Z",
+          "status": "lapsed",
+          "windows": [
+            {
+              "anchor": "delivery",
+              "anchorAt": "2026-08-10T00:00:00Z",
+              "dueAt": "2026-08-24T00:00:00Z",
+              "recorded": true,
+              "reference": "SYNTHETIC feed update 1",
+              "resumedAt": null,
+              "trackingId": "case-b3626b970bc997b0"
+            }
+          ]
+        }
+      ],
+      "log": {
+        "name": "recorded-reporting-log",
+        "sha256": "7074d83bd0916b4e060c51ffbda80f077ef5cee35474bbe146a81e5270cfa776",
+        "sizeBytes": 397
+      }
+    },
+    "rulesSource": {
+      "commit": "58487bda77d76d9ce334304ec2e779ece7cc7d54",
+      "datasetLastUpdated": "2026-09-13",
+      "datasetVersion": "2026.09.13.02",
+      "repository": "https://github.com/FedRAMP/rules",
+      "sha256": "64915d88e72353c95f321ea4a9014516ac9441972cbd7f3d1abef7d1514c8fc8"
+    },
+    "schemaSource": {
+      "commit": "5156719aa7d0def16cf66f6197db9d6c0024e0e7",
+      "repository": "https://github.com/FedRAMP/schemas",
+      "schemaId": "https://fedramp.gov/schemas/fedramp-historical-ver-activity-schema-2026-06-24.json",
+      "schemaVersion": "0.1.1",
+      "sha256": "dbbddb51ee25bfe9568c1dcfe1047ea206539dc91dad1fd2658f1a5accf2a6fb"
+    }
+  }
+}

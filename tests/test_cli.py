@@ -1393,6 +1393,9 @@ class RecordFailedImportsTests(unittest.TestCase):
             "historical-response-gaps",
             # Cut from a store by `cases response-gaps`; `test_plan_lapse_history` reproduces it.
             "historical-planned-response",
+            # Cut from a store by `cases response-gaps --reporting`;
+            # `test_reporting_lapse_history` reproduces it.
+            "historical-reporting-lapse",
         }
         self.assertEqual(reports - system_goldens, {*runs, *compiled})
         for name, argv in runs.items():

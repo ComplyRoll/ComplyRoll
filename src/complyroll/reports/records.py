@@ -2210,8 +2210,8 @@ def _reporting_disproof(record: Observation, reporting: ReportingResult) -> Deli
     """Return the earliest delivery the run's log declares inside a recorded lapse's window.
 
     The window is `(anchorAt, dueAt]` from the record's own metadata, which the reader holds to
-    its head and its due instant to the instant it is observed at; a delivery after the run's
-    as-of is never named, as the walk never uses one.
+    its head and its due instant to the instant it is observed at. Only a record due before the
+    run's as-of is read, so no delivery after the as-of, which the walk never uses, is named.
     """
 
     due_at = record.observed_at
@@ -2219,11 +2219,7 @@ def _reporting_disproof(record: Observation, reporting: ReportingResult) -> Deli
     if declared is None or due_at is None:
         return None
     anchor_at = datetime.fromisoformat(record.metadata_value("reporting.anchorAt"))
-    inside = [
-        item
-        for item in declared.deliveries
-        if anchor_at < item.delivered_at <= due_at and item.delivered_at <= reporting.as_of
-    ]
+    inside = [item for item in declared.deliveries if anchor_at < item.delivered_at <= due_at]
     return min(inside, key=lambda item: item.delivered_at, default=None)
 
 

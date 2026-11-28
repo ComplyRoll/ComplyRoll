@@ -1,7 +1,7 @@
 # ******************************************************************************
 # *Title: Response Gaps*
 # *Author: Kyle Versluis*
-# *Description: Find failed remediations and lapsed attestations, plans, reports.*
+# *Description: Failed remediations, lapsed attestations, plans and reports.*
 # ******************************************************************************
 """Response gaps: a failed remediation, a lapsed attestation, plan or report (ADR 0019, 0020)."""
 

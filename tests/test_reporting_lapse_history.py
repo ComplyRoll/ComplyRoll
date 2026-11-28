@@ -1,7 +1,7 @@
 # ******************************************************************************
 # *Title: Reporting Lapse History Tests*
 # *Author: Kyle Versluis*
-# *Description: cases response-gaps --reporting records lapsed reporting cycles.*
+# *Description: cases response-gaps --reporting records lapsed cycles.*
 # ******************************************************************************
 """Tests that a store records a lapsed reporting cycle once (ADR 0020, PR 4 plan D4, D10)."""
 
@@ -19,9 +19,10 @@ from unittest import mock
 from test_cli import PLANNED_ARTIFACT
 from test_coverage_streams import metadata
 from test_evaluation_order import orphan_created
-from test_plan_lapse_history import AS_OF_TEXT, PLAN_LINE, PLANNED_CASE
+from test_plan_lapse_history import AS_OF_TEXT, INGEST_TEXT, PLAN_LINE, PLANNED_CASE
 from test_plan_lapse_history import StoreCase as PlanStoreCase
 from test_reporting import MHR, MRH, log_of, walk
+from test_reports import GOLDEN
 
 from complyroll.correlation import group_open_observations
 from complyroll.events import EventRepository, case_stream_id
@@ -29,6 +30,7 @@ from complyroll.history import writers as history_writers
 from complyroll.policy import CertificationClass, CertificationProfile
 from complyroll.reports import records as records_module
 from complyroll.reports.response_gaps import reporting_lapse_observations
+from complyroll.schemas import ReportSchema, validate_bundled_report_bytes
 from complyroll.store import SQLiteEventStore
 
 # *--- Fixtures ---*
@@ -322,6 +324,73 @@ class ReportingLapseListingTests(StoreCase):
             any(row.startswith(PLANNED_CASE) and row.rstrip().endswith("-") for row in rows),
             msg=out,
         )
+
+
+# *--- Golden ---*
+
+GOLDEN_NAME = "historical-reporting-lapse"
+GOLDEN_LOG = Path(__file__).parent / "fixtures" / "reporting-recorded.json"
+
+
+class ReportingLapseGoldenTests(StoreCase):
+    """The `historical-reporting-lapse` pair, cut from a store that recorded two lapsed cycles."""
+
+    def build_golden_store(self) -> None:
+        """The golden recipe: ingest the scan, record the log's lapses, then open their cases."""
+        self.succeeds(
+            ["ingest", PLANNED_ARTIFACT, "--db", str(self.database), "--as-of", INGEST_TEXT]
+        )
+        self.succeeds(["cases", "correlate", "--db", str(self.database)])
+        code, _, err = self.with_log(log=GOLDEN_LOG)
+        self.assertEqual(code, 3, msg=err)
+        self.succeeds(["cases", "correlate", "--db", str(self.database)])
+
+    def test_the_golden_store_reports_the_golden_twice_and_verifies(self) -> None:
+        self.build_golden_store()
+        for attempt in (1, 2):
+            with self.subTest(attempt=attempt):
+                json_path = self.workspace / f"report-{attempt}.json"
+                markdown_path = self.workspace / f"report-{attempt}.md"
+                code, _, err = self.report(
+                    "--reporting",
+                    str(GOLDEN_LOG),
+                    "-o",
+                    str(json_path),
+                    "--markdown",
+                    str(markdown_path),
+                )
+                self.assertEqual(code, 0, msg=err)
+                self.assertEqual(
+                    json_path.read_bytes(), (GOLDEN / f"{GOLDEN_NAME}.json").read_bytes()
+                )
+                self.assertEqual(
+                    markdown_path.read_bytes(), (GOLDEN / f"{GOLDEN_NAME}.md").read_bytes()
+                )
+        out, err = self.succeeds(["store", "verify", "--db", str(self.database)])
+        self.assertTrue(out.startswith("ok: "), msg=err)
+        self.assertEqual(self.schema_version(), 9)
+
+    def test_the_golden_validates_and_carries_the_records_their_cases_and_the_keys(self) -> None:
+        payload = (GOLDEN / f"{GOLDEN_NAME}.json").read_bytes()
+        self.assertTrue(
+            validate_bundled_report_bytes(ReportSchema.HISTORICAL_ACTIVITY, payload).is_valid
+        )
+        document = json.loads(payload)
+        extension = document["x-complyroll"]
+        self.assertEqual(
+            [item["code"] for item in extension["diagnostics"]],
+            ["reporting_cycle_lapsed", "reporting_cycle_lapsed"],
+        )
+        windows = [
+            window for clock in extension["reporting"]["clocks"] for window in clock["windows"]
+        ]
+        self.assertEqual([window["recorded"] for window in windows], [True, True])
+        markdown = (GOLDEN / f"{GOLDEN_NAME}.md").read_text(encoding="utf-8")
+        for line in (MHR_LINE, MRH_LINE):
+            self.assertIn(line, markdown)
+        for window in windows:
+            self.assertIn(f"### {window['trackingId']}: reporting-lapse", markdown)
+        self.assertIn("for a lapsed reporting cycle, from the instant its cycle fell due", markdown)
 
 
 if __name__ == "__main__":

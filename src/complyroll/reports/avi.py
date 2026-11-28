@@ -37,6 +37,7 @@ from .markdown import (
     write_inputs,
     write_kev_summary,
     write_provenance,
+    write_reporting,
     write_vulnerability_table,
 )
 from .model import (
@@ -151,6 +152,7 @@ def project_avi(record_set: CompiledRecordSet) -> CompiledAviReport:
         changes=record_set.changes,
         change_gaps=record_set.change_gaps,
         change_gap_records=record_set.change_gap_records,
+        reporting=record_set.reporting,
     )
     document = _build_avi_document(
         tuple(reported), metadata, tuple(diagnostics), active_not_reported=active
@@ -280,6 +282,7 @@ def _render_avi_markdown(report: CompiledAviReport) -> str:
     write_inputs(write, metadata)
     write_coverage(write, metadata)
     write_changes(write, metadata)
+    write_reporting(write, metadata)
     write_diagnostics_section(write, report.diagnostics)
     write_footer(write)
     return "\n".join(lines) + "\n"

@@ -37,6 +37,7 @@ from .markdown import (
     write_inputs,
     write_kev_summary,
     write_provenance,
+    write_reporting,
     write_vulnerability_table,
 )
 from .model import (
@@ -146,6 +147,7 @@ def project_historical(record_set: CompiledRecordSet) -> CompiledHistoricalRepor
         changes=record_set.changes,
         change_gaps=record_set.change_gaps,
         change_gap_records=record_set.change_gap_records,
+        reporting=record_set.reporting,
     )
     document = _build_historical_document(records, active, accepted, metadata, diagnostics)
     validation = validate_document(ReportSchema.HISTORICAL_ACTIVITY, document)
@@ -231,6 +233,7 @@ def _render_historical_markdown(report: CompiledHistoricalReport) -> str:
     write_inputs(write, metadata)
     write_coverage(write, metadata)
     write_changes(write, metadata)
+    write_reporting(write, metadata)
     write_diagnostics_section(write, report.diagnostics)
     write_footer(write)
     return "\n".join(lines) + "\n"

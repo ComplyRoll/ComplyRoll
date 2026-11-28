@@ -50,6 +50,7 @@ from complyroll.models import (
 )
 from complyroll.policy import (
     COVERAGE_RULE_IDS,
+    REPORTING_RULE_IDS,
     CertificationProfile,
     PolicyDeadline,
     PolicyRuleNotFoundError,
@@ -122,6 +123,8 @@ from .model import (
     iso,
     require_aware,
 )
+from .reporting import ReportingAnchor, ReportingResult, ReportingStatus, derive_reporting
+from .reporting_input import ReportingLog
 from .response_gaps import (
     ATTESTATION_LAPSE_RECORD_ID,
     ATTESTATION_LAPSE_SOURCE_TYPE,
@@ -394,6 +397,11 @@ def compile_record_set(
         )
     if change_gap_aware and changes is None:
         raise ValueError("a change-gap-aware compile needs a change set and an inventory")
+    # After the changes, so a run refuses its inputs in block order. Both paths read the same
+    # log through this one derivation, so their blocks cannot differ (ADR 0020).
+    reporting = (
+        None if options.reporting is None else _reporting(options.reporting, policy, options.as_of)
+    )
 
     compiled: list[CompiledVulnerability] = []
     # Each record with no detection time, as (correlation id, label), named in id order.
@@ -598,6 +606,9 @@ def compile_record_set(
         diagnostics.extend(changes.warnings)
     # After the block's own warnings, as the coverage notes follow the coverage warnings.
     diagnostics.extend(change_gap_notes)
+    # The reporting block follows the change block, and its notes follow the change notes.
+    if reporting is not None:
+        diagnostics.extend(reporting_diagnostics(reporting))
     if response_gap_history is not None:
         diagnostics.extend(
             _response_gap_divergences(
@@ -626,6 +637,7 @@ def compile_record_set(
         changes=changes,
         change_gaps=tuple(sorted(set(change_gap_tracking.values()))),
         change_gap_records=change_gap_records,
+        reporting=reporting,
     )
 
 
@@ -1933,6 +1945,90 @@ def coverage_diagnostics(coverage: CoverageResult) -> list[ReportDiagnostic]:
 
 def _records_carry(count: int) -> str:
     return "1 compiled record carries" if count == 1 else f"{count} compiled records carry"
+
+
+# *--- Reporting ---*
+
+
+def _reporting(log: ReportingLog, policy: SelectedPolicy, as_of: datetime) -> ReportingResult:
+    """Return the reporting projection, or stop the run when the policy lacks a reporting rule.
+
+    Only a run with a reporting log asks, so a run without one never needs the two rules. The
+    block carries both rules whether or not the log lists them, so both must resolve; the note
+    is located at the log's name, as coverage's is at the inventory's (ADR 0020).
+    """
+
+    missing = [rule_id for rule_id in REPORTING_RULE_IDS if not _selects(policy, rule_id)]
+    if missing:
+        raise ReportCompileError(
+            (
+                ReportDiagnostic(
+                    level=DiagnosticLevel.ERROR,
+                    code="reporting_rule_unavailable",
+                    message=(
+                        "a reporting log was supplied, but the Class "
+                        f"{policy.profile.certification_class.value} policy selects no "
+                        f"{', '.join(missing)} rule, so no reporting clock can run"
+                    ),
+                    location=log.name,
+                ),
+            )
+        )
+    return derive_reporting(log, policy, as_of)
+
+
+def reporting_diagnostics(reporting: ReportingResult) -> list[ReportDiagnostic]:
+    """Return one note per reporting rule that needs one, in rule id order (ADR 0020).
+
+    A rule whose open cycle is past due warns; a rule the log leaves out is named at INFO. A
+    window that lapsed and was then delivered is in the block and raises nothing. Each note is
+    located at the log's name and the rule id, so the same log raises the same note whichever
+    path or file name supplied it. Neither changes an exit code.
+    """
+
+    notes: list[ReportDiagnostic] = []
+    as_of = iso(reporting.as_of)
+    for clock in reporting.clocks:
+        location = f"{reporting.log.name} {clock.rule_id}"
+        force = clock.force.value
+        if clock.status is ReportingStatus.UNDECLARED:
+            notes.append(
+                ReportDiagnostic(
+                    level=DiagnosticLevel.INFO,
+                    code="reporting_rule_undeclared",
+                    message=(
+                        f"the reporting log does not list {clock.rule_id}, so its {force} "
+                        "reporting clock is not measured; list the rule with the instant its "
+                        "obligation began to measure it"
+                    ),
+                    location=location,
+                )
+            )
+        elif clock.status is ReportingStatus.LAPSED:
+            if clock.anchor_at is None or clock.due_at is None:  # pragma: no cover
+                raise AssertionError("a lapsed reporting clock is anchored")
+            if clock.anchor is ReportingAnchor.DELIVERY:
+                cycle = (
+                    f"the {force} {clock.rule_id} reporting cycle that runs from the delivery "
+                    f"at {iso(clock.anchor_at)}"
+                )
+            else:
+                cycle = (
+                    f"the first {force} {clock.rule_id} reporting cycle, which runs from the "
+                    f"obligation's declared start at {iso(clock.anchor_at)},"
+                )
+            notes.append(
+                ReportDiagnostic(
+                    level=DiagnosticLevel.WARNING,
+                    code="reporting_cycle_lapsed",
+                    message=(
+                        f"{cycle} fell due at {iso(clock.due_at)}, and the log states no "
+                        f"delivery of it by the run's as-of {as_of}"
+                    ),
+                    location=location,
+                )
+            )
+    return notes
 
 
 # *--- Response Gaps ---*

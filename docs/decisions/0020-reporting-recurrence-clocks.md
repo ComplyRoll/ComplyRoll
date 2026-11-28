@@ -47,9 +47,11 @@ both paths and never a second source of truth: `_report_source_conflict` does no
 file per run; a second is refused as `invalid_option`.
 
 No store change: schema stays 8, no event type, no stream kind, no command. A correction is an
-edit to the file, and a rerun with the same file gives the same bytes. The store holds no
-delivery history and no record of when a delivery was added to the log; the trail an assessor
-reads is the chain of published reports, each naming by digest the log it was measured against.
+edit to the file, and a rerun with the same file and the same `--as-of` gives the same bytes. A
+run that omits `--as-of` takes the run's wall clock as its as-of, as every report does, so its
+clocks are measured against that instant. The store holds no delivery history and no record of
+when a delivery was added to the log; the trail an assessor reads is the chain of published
+reports, each naming by digest the log it was measured against.
 
 ## Decision 2: the log (plan D5)
 
@@ -82,9 +84,12 @@ years 1970 through 9000 UTC.
 
 A delivery before `since` is refused where coverage would carry a verification before
 `expectedSince`. The obligation, and so its first cycle, begins at `since`; a report sent before
-it existed is not a cycle of it. Leaving such a delivery out never hides a lapse: it can only
-move the first due date later by less than one timeframe. A delivery exactly at `since` is
-accepted and anchors the first cycle.
+it existed is not a cycle of it. The reader refuses such a log, so the operator corrects it,
+either by leaving the delivery out or by moving `since` to it. Leaving it out cannot hide a
+lapse. Read as coverage reads an early verification, such a delivery could only have anchored the
+first cycle before `since`; without it the first cycle runs from `since`, so its due date is later
+by at most one timeframe, and every later cycle is measured as before. A delivery exactly at
+`since` is accepted and anchors the first cycle.
 
 The log is identified by the SHA-256 of its raw bytes, taken before a byte order mark is
 stripped, as the inventory is. An empty `rules` list is accepted; both rules are then
@@ -92,8 +97,8 @@ stripped, as the inventory is. An empty `rules` list is accepted; both rules are
 
 ## Decision 3: one rule both walks follow (plan D5)
 
-A small walk of its own in `complyroll.reports.reporting`, following the rule coverage's walk
-follows and not calling or changing it, so no coverage golden can move. The rule both follow:
+A small walk of its own in `complyroll.reports.reporting`. It follows the same rule as coverage's
+walk, without calling or changing it, so no coverage golden can move. The rule both follow:
 
 - The clock starts at the declared start (`since` here, `expectedSince` for coverage).
 - Each completion at or before as-of, in time order, closes the cycle before it and starts the
@@ -106,11 +111,13 @@ follows and not calling or changing it, so no coverage golden can move. The rule
 
 Due instants come from `SelectedPolicy.reporting_deadline(rule_id, anchor)`, the twin of
 `coverage_deadline` over `REPORTING_RULE_IDS`, under the run's class and calendar zone. No
-timeframe is written in code. The two rule ids resolve lazily, never through the policy's
-required rules, so a run with no log never depends on them. A run with a log whose policy selects
-either rule not at all stops with ERROR `reporting_rule_unavailable` at the log's name, the twin
-of `coverage_rule_unavailable`; with the pinned dataset both rules select in Classes B and C, so
-no published report can carry it.
+timeframe is written in code. Policy selection is shared with every report and unchanged by this
+record: the two rules are not added to the policy's required rules. What a log adds is
+conditional on the log: only a run given one checks that the selected policy holds both rules and
+looks up their deadlines, so a run with no log never depends on them. A run with a log whose
+policy lacks either rule stops with ERROR `reporting_rule_unavailable` at the log's name, the
+twin of `coverage_rule_unavailable`; with the pinned dataset both rules select in Classes B and
+C, so no published report can carry it.
 
 The named risk of a second walk is drift from coverage's. This section is the one statement of
 the rule both walks follow; a change to one is a change to this record.
@@ -171,8 +178,10 @@ compile of `report historical`. A log is not tied to a package: it applies to wh
   delivered is in the block and raises nothing.
 - INFO `reporting_rule_undeclared`, one per rule the log does not list.
 
-Each is located at the log's name and the rule id (`example-reporting-log VER-TFR-MRH`), as a
-coverage note is at the inventory's name and the entry. They follow the change block's notes.
+A `current` or `unanchored` clock raises no note: an obligation that begins after the run's as-of
+has nothing due yet. Each note is located at the log's name and the rule id
+(`example-reporting-log VER-TFR-MRH`), as a coverage note is at the inventory's name and the
+entry. They follow the change block's notes.
 
 ## Exit status
 
@@ -208,10 +217,23 @@ No store change and no schema change: a store any earlier build wrote reads iden
 - The log has no end to an obligation: a rule whose obligation stopped lapses until the operator
   stops passing it.
 - The run's class is applied to every past cycle, as coverage applies it.
-- A published instant in a non-UTC calendar zone depends on the host's time zone data. A month
-  that lands on a local time a daylight saving change skips is read with the offset before the
-  change, and one that lands on a repeated local time is read at its first occurrence; tests pin
-  both in `America/New_York`.
+- A published instant in a non-UTC calendar zone depends on the host's time zone data.
+- Month arithmetic is the shared helper coverage uses: it moves the anchor's local wall time on by
+  whole months and keeps the anchor's fold, the flag that tells the two readings of a repeated
+  local time apart. When the target wall time is skipped or repeated by a daylight saving change,
+  fold 0 reads it with the earlier offset (the offset before a skipped hour, the first occurrence
+  of a repeated one) and fold 1 with the later. An anchor in the first or only occurrence of its
+  hour has fold 0: in `America/New_York`, 02:30 EST on 8 February 2026 is due at 07:30Z on 8 March
+  (the skipped 02:30 read at -05:00), and 01:30 EDT on 1 October 2026 at 05:30Z on 1 November (the
+  first 01:30). An anchor in the second occurrence of a repeated hour carries fold 1: in
+  `Africa/Casablanca`, 02:30Z on 20 July 2012 is the second 02:30 that night, and its month
+  lands on the 02:30 that 20 August skips, read at +01:00, so it is due at 01:30Z, an hour earlier
+  than the first 02:30 of 20 July (01:30Z) leads to (02:30Z). Tests pin all three. Reporting
+  inherits this unchanged, so the two month clocks agree.
+- Instants are read by the inventory's instant reader, which keeps at most six fractional digits
+  and drops the rest, so two instants that differ by less than a microsecond are one instant, and
+  a delivery less than a microsecond after a due instant or the as-of reads as at it. Tests pin
+  it.
 - The log is not tied to a package.
 
 ## Rejected alternatives

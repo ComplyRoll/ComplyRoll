@@ -16,6 +16,7 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from complyroll.policy import REPORTING_RULE_IDS
 from complyroll.reports import (
@@ -235,6 +236,27 @@ class ReportingLogLoaderTests(unittest.TestCase):
         self.assertEqual(item.deliveries[0].delivered_at, datetime(2026, 7, 2, tzinfo=UTC))
         self.assertIs(item.since.tzinfo, UTC)
 
+    def test_a_fraction_past_six_digits_is_read_at_the_microsecond(self) -> None:
+        # A limit inherited from the inventory's instant reader (ADR 0020, Limits): digits past
+        # the sixth are dropped, so two instants that differ below a microsecond are one.
+        (item,) = parse_reporting_log(
+            document([rule(deliveries=[{"deliveredAt": "2026-07-02T00:00:00.123456789Z"}])])
+        ).rules
+        self.assertEqual(
+            item.deliveries[0].delivered_at, datetime(2026, 7, 2, 0, 0, 0, 123456, tzinfo=UTC)
+        )
+        near = [
+            {"deliveredAt": "2026-07-02T00:00:00.1234561Z"},
+            {"deliveredAt": "2026-07-02T00:00:00.1234569Z"},
+        ]
+        with self.assertRaises(ReportInputError) as caught:
+            parse_reporting_log(document([rule(deliveries=near)]))
+        self.assertEqual(
+            str(caught.exception),
+            "reporting log rules[0].deliveries[1]: deliveredAt is the same instant as "
+            "rules[0].deliveries[0]",
+        )
+
     def test_a_delivery_exactly_at_since_is_accepted(self) -> None:
         (item,) = parse_reporting_log(
             document([rule(deliveries=[{"deliveredAt": SINCE_TEXT}])])
@@ -330,6 +352,49 @@ class ReportingLogInvariantTests(unittest.TestCase):
             ReportingRule(MHR, SINCE, (early,))
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
             ReportingRule(MHR, SINCE.replace(tzinfo=None))
+
+    def test_a_directly_built_rule_compares_both_occurrences_of_a_repeated_hour_as_instants(
+        self,
+    ) -> None:
+        # New York repeats 01:00 to 02:00 on 1 November 2026: fold 0 is EDT (-04:00), fold 1
+        # is EST (-05:00). Same-zone datetimes compare by wall time, so each is read in UTC.
+        zone = ZoneInfo("America/New_York")
+        second_130 = datetime(2026, 11, 1, 1, 30, fold=1, tzinfo=zone)
+        first_145 = datetime(2026, 11, 1, 1, 45, fold=0, tzinfo=zone)
+        second_145 = datetime(2026, 11, 1, 1, 45, fold=1, tzinfo=zone)
+        first_130 = datetime(2026, 11, 1, 1, 30, fold=0, tzinfo=zone)
+
+        # 01:45 EDT is 05:45Z, before a since of 01:30 EST, 06:30Z.
+        with self.assertRaisesRegex(ValueError, "precede since"):
+            ReportingRule(MHR, second_130, (Delivery(first_145),))
+        accepted = ReportingRule(MHR, second_130, (Delivery(second_145),))
+        self.assertEqual(accepted.since, datetime(2026, 11, 1, 6, 30, tzinfo=UTC))
+        self.assertEqual(
+            accepted.deliveries[0].delivered_at, datetime(2026, 11, 1, 6, 45, tzinfo=UTC)
+        )
+        self.assertIs(accepted.since.tzinfo, UTC)
+
+        # 01:30 EDT (05:30Z) then 01:45 EDT (05:45Z) then 01:30 EST (06:30Z) is time order,
+        # though the third reads earlier on the wall.
+        ordered = ReportingRule(
+            MHR, first_130, (Delivery(first_130), Delivery(first_145), Delivery(second_130))
+        )
+        self.assertEqual(len(ordered.deliveries), 3)
+        with self.assertRaisesRegex(ValueError, "time order"):
+            ReportingRule(
+                MHR, first_130, (Delivery(first_130), Delivery(second_130), Delivery(first_145))
+            )
+
+        # One instant written in two zones is one instant; two folds of one wall time are two.
+        with self.assertRaisesRegex(ValueError, "time order"):
+            ReportingRule(
+                MHR,
+                first_130,
+                (Delivery(second_130), Delivery(datetime(2026, 11, 1, 6, 30, tzinfo=UTC))),
+            )
+        two_folds = ReportingRule(MHR, first_130, (Delivery(first_130), Delivery(second_130)))
+        self.assertEqual(len(two_folds.deliveries), 2)
+        self.assertEqual(Delivery(second_130), Delivery(datetime(2026, 11, 1, 6, 30, tzinfo=UTC)))
 
     def test_a_directly_built_delivery_must_be_aware(self) -> None:
         with self.assertRaisesRegex(ValueError, "timezone-aware"):

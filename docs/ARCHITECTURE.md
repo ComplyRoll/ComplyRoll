@@ -173,13 +173,13 @@ case's reported evaluation, so a case no current open observation matches lapses
 
 Reporting clocks (ADR 0020) are a pure derivation too, and read no observation.
 `reports/reporting_input.py` reads and validates the log, and `reports/reporting.py` walks each of
-the two rules from its declared start through its deliveries to as-of, with no I/O, by the rule
-coverage's walk follows and without calling it: each cycle anchors on the delivery that closed the
-one before, never on the missed due date. The record compiler derives it once, after the change
-projection, so all three projections and both entry paths publish the same block. Due dates come
-from `SelectedPolicy.reporting_deadline`, month clocks run in the policy profile's calendar zone,
-and the two rules are resolved only on a run given a log. A lapse is published and warned about,
-never recorded.
+the two rules from its declared start through its deliveries to as-of, with no I/O. It follows
+the same rule as coverage's walk, without calling it: each cycle anchors on the delivery that
+closed the one before, never on the missed due date. The record compiler derives it once, after
+the change projection, so all three projections and both entry paths publish the same block. Due
+dates come from `SelectedPolicy.reporting_deadline`, month clocks run in the policy profile's
+calendar zone, and the two rules are looked up only on a run given a log; policy selection itself
+is shared and unchanged. A lapse is published and warned about, never recorded.
 
 Shipped projections:
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -76,6 +76,9 @@ class Delivery:
         _require_utc_aware(self.delivered_at, "delivered_at")
         if self.reference is not None and not isinstance(self.reference, str):
             raise TypeError("reference must be a string or None")
+        # Held in UTC: two aware times that share a zone compare by wall time and ignore fold,
+        # so a repeated hour would order wrongly. The reader already hands over UTC.
+        object.__setattr__(self, "delivered_at", self.delivered_at.astimezone(UTC))
 
     def to_dict(self) -> dict[str, Any]:
         """Return the delivery in the input form, with a reference only when one is declared."""
@@ -97,6 +100,8 @@ class ReportingRule:
         if self.rule_id not in REPORTING_RULE_IDS:
             raise ValueError(f"{self.rule_id!r} is not a reporting rule")
         _require_utc_aware(self.since, "since")
+        # Held in UTC for the reason a delivery is; each delivery is already UTC.
+        object.__setattr__(self, "since", self.since.astimezone(UTC))
         instants = [item.delivered_at for item in self.deliveries]
         if instants != sorted(set(instants)):
             raise ValueError("deliveries must be in time order with no two at one instant")

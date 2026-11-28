@@ -1223,13 +1223,18 @@ section. Both clocks are current. The monthly clock runs from the 4 August deliv
 as one lapsed window that resumed then. Each cycle runs from the delivery that closed the one
 before, never from the missed due date. The 2 September delivery is after the as-of, so it is
 listed as `later` and not used. The historical clock runs 14 days in Class C; its 27 July
-delivery lands exactly on its due instant and is on time. No warning is raised: a cycle that
-lapsed and was then delivered is in the block and nowhere else.
+delivery lands exactly on its due instant and is on time. No reporting warning is raised (the
+three `source_timestamp_missing` warnings are the fixtures'): a cycle that lapsed and was then
+delivered is in the block and nowhere else.
 
-The same log reads with `--db`, since no store holds one, and the store report is the stateless
-report's bytes. `tests/fixtures/reporting-lapsed.json` lists only `VER-TFR-MHR`, with one
-delivery on 25 June. Read with the first report on this page under Class B, its cycle fell due on
-25 July and nothing was delivered by the as-of, and the log leaves the historical rule out:
+The same log reads with `--db`, since no store holds one, and its reporting block is the same on
+both paths. The whole store report is the stateless report's bytes wherever the other inputs
+already project identically, as they do for the Persisted path above; a store that recorded
+changes keeps the carve-out the change block's input has (ADR 0018).
+
+`tests/fixtures/reporting-lapsed.json` lists only `VER-TFR-MHR`, with one delivery on 25 June.
+Read with the first report on this page under Class B, its cycle fell due on 25 July and nothing
+was delivered by the as-of, and the log leaves the historical rule out:
 
 ```text
 warning: reporting_cycle_lapsed: the MUST VER-TFR-MHR reporting cycle that runs from the delivery at 2026-06-25T16:00:00Z fell due at 2026-07-25T16:00:00Z, and the log states no delivery of it by the run's as-of 2026-08-21T12:00:00Z [test-reporting-lapsed VER-TFR-MHR]

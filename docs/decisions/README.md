@@ -83,6 +83,6 @@ read a record's amendments before relying on it.
   records it in a schema 8 store; response action records are read from the evaluation.
 - [ADR 0020: Reporting recurrence clocks](0020-reporting-recurrence-clocks.md): a declared
   reporting log is a per-run report input on both paths, read by digest, whose deliveries anchor
-  the `VER-TFR-MHR` and `VER-TFR-MRH` clocks from the pinned dataset by the rule coverage's walk
-  follows; every report publishes both clocks and each lapsed cycle and warns about an open one,
-  with no store change.
+  the `VER-TFR-MHR` and `VER-TFR-MRH` clocks from the pinned dataset, following the same rule as
+  coverage's walk; every report publishes both clocks and each lapsed cycle and warns about an
+  open one, with no store change.

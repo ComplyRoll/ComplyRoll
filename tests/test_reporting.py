@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from contextlib import redirect_stdout
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,7 @@ from test_reports import (
     markdown_section,
     options,
 )
+from test_response_gap_history import AFTER_TEXT, RECURRENCE_ARTIFACTS, StoreCase
 
 from complyroll.adapters import DiagnosticLevel
 from complyroll.cli import main
@@ -53,7 +55,9 @@ from complyroll.policy import (
     CertificationClass,
     CertificationProfile,
     RuleForce,
+    RuleTimeframe,
     SelectedPolicy,
+    TimeframeUnit,
     load_bundled_policy,
 )
 from complyroll.reports import (
@@ -64,7 +68,9 @@ from complyroll.reports import (
     ReportOptions,
     compile_avi_report,
     compile_historical_report,
+    compile_record_set_from_artifacts,
     compile_vdt_report,
+    load_changes,
     load_evaluations,
     load_inventory,
     load_reporting_log,
@@ -224,6 +230,67 @@ class ReportingDeadlineTests(unittest.TestCase):
             thinned.reporting_deadline(MRH, JULY)
 
 
+def altered(base: SelectedPolicy) -> SelectedPolicy:
+    """Return the policy with both reporting rules given a timeframe and force the dataset lacks."""
+    rules = []
+    for item in base.rules:
+        if item.rule_id == MHR:
+            item = replace(
+                item,
+                force=RuleForce.SHOULD,
+                timeframe=RuleTimeframe(Decimal(2), TimeframeUnit.MONTHS),
+            )
+        elif item.rule_id == MRH:
+            item = replace(
+                item, force=RuleForce.MAY, timeframe=RuleTimeframe(Decimal(3), TimeframeUnit.DAYS)
+            )
+        rules.append(item)
+    return replace(base, rules=tuple(rules))
+
+
+class ReportingPolicySourceTests(unittest.TestCase):
+    """Every timeframe and force comes from the policy the run holds, never from code."""
+
+    def test_the_walk_and_the_block_take_timeframe_and_force_from_the_policy(self) -> None:
+        log = log_of(rule(MHR, JULY), rule(MRH, JULY))
+        result = derive_reporting(log, altered(policy()), JULY)
+        monthly, historical = result.clocks
+
+        self.assertEqual(
+            (monthly.force, monthly.due_at), (RuleForce.SHOULD, datetime(2026, 9, 1, tzinfo=UTC))
+        )
+        self.assertEqual(
+            (historical.force, historical.due_at), (RuleForce.MAY, JULY + timedelta(days=3))
+        )
+        block = result.to_dict()["clocks"]
+        self.assertEqual(
+            [(item["force"], item["dueAt"]) for item in block],
+            [("SHOULD", "2026-09-01T00:00:00Z"), ("MAY", "2026-07-04T00:00:00Z")],
+        )
+
+    def test_a_report_takes_them_from_the_policy_it_selects(self) -> None:
+        real = records_module.select_policy
+
+        def select(snapshot: Any, profile: Any) -> SelectedPolicy:
+            return altered(real(snapshot, profile))
+
+        log = log_of(rule(MHR, JULY), rule(MRH, JULY), name="altered")
+        with mock.patch.object(records_module, "select_policy", select):
+            report = compile_kind("vdt", with_log(log))
+        monthly, historical = report.document["x-complyroll"]["reporting"]["clocks"]
+        self.assertEqual(
+            (monthly["force"], monthly["dueAt"], monthly["status"]),
+            ("SHOULD", "2026-09-01T00:00:00Z", "current"),
+        )
+        self.assertEqual(
+            (historical["force"], historical["dueAt"], historical["status"]),
+            ("MAY", "2026-07-04T00:00:00Z", "lapsed"),
+        )
+        (note,) = reporting_notes(report)
+        self.assertIn("the first MAY VER-TFR-MRH reporting cycle", note["message"])
+        self.assertIn("fell due at 2026-07-04T00:00:00Z", note["message"])
+
+
 # *--- Walk ---*
 
 
@@ -296,6 +363,19 @@ class ReportingWalkTests(unittest.TestCase):
         self.assertEqual(window.due_at, due)
         self.assertEqual(window.resumed_at, due + SECOND)
         self.assertEqual(late.anchor_at, due + SECOND)
+
+    def test_a_delivery_under_a_microsecond_after_due_reads_as_on_time(self) -> None:
+        # The inherited reader drops digits past the sixth (ADR 0020, Limits).
+        log = log_of(
+            {
+                "ruleId": MHR,
+                "since": text(JULY),
+                "deliveries": [{"deliveredAt": "2026-08-01T00:00:00.0000009Z"}],
+            }
+        )
+        found = clock_of(walk(log, AUGUST + timedelta(days=1)))
+        self.assertEqual(found.windows, ())
+        self.assertEqual(found.anchor_at, month_after(JULY))
 
     def test_a_delivery_exactly_at_as_of_counts_and_one_second_later_is_later(self) -> None:
         due = month_after(JULY)
@@ -454,6 +534,22 @@ class CalendarMonthTests(unittest.TestCase):
         start = datetime(2026, 10, 1, 5, 30, tzinfo=UTC)
         found = clock_of(walk(log_of(rule(MHR, start)), start, calendar=NEW_YORK))
         self.assertEqual(found.due_at, datetime(2026, 11, 1, 5, 30, tzinfo=UTC))
+
+    def test_the_month_arithmetic_keeps_the_anchors_fold(self) -> None:
+        # Africa/Casablanca, 2012: the clocks went back at 03:00 on 20 July (+01:00 to
+        # +00:00), so 02:30Z is the second 02:30 there, fold 1. One month later is 02:30 on
+        # 20 August, a time the change forward at 02:00 skips. The shared month arithmetic
+        # keeps fold 1, which reads a skipped time with the offset after the change, +01:00:
+        # due at 01:30Z, an hour before the 02:30Z a fold 0 reading would give (ADR 0020,
+        # Limits).
+        start = datetime(2012, 7, 20, 2, 30, tzinfo=UTC)
+        self.assertEqual(start.astimezone(ZoneInfo("Africa/Casablanca")).fold, 1)
+        found = clock_of(walk(log_of(rule(MHR, start)), start, calendar="Africa/Casablanca"))
+        self.assertEqual(found.due_at, datetime(2012, 8, 20, 1, 30, tzinfo=UTC))
+        # The first 02:30 that day, fold 0, is 01:30Z and reads a month later at 02:30Z.
+        first = datetime(2012, 7, 20, 1, 30, tzinfo=UTC)
+        found = clock_of(walk(log_of(rule(MHR, first)), first, calendar="Africa/Casablanca"))
+        self.assertEqual(found.due_at, datetime(2012, 8, 20, 2, 30, tzinfo=UTC))
 
     def test_a_day_clock_ignores_the_calendar_zone(self) -> None:
         start = datetime(2026, 10, 25, 5, 30, tzinfo=UTC)
@@ -781,6 +877,69 @@ class ReportingReportTests(unittest.TestCase):
                     report = compile_kind(kind, with_log(log))
                     assert_reporting_twin(self, report)
 
+    def test_the_markdown_twin_names_every_later_delivery_of_both_rules(self) -> None:
+        late = datetime(2026, 9, 1, tzinfo=UTC)
+        log = log_of(
+            rule(MHR, JULY, (late, "monthly late")),
+            rule(MRH, JULY, late, (late + SECOND, "historical late")),
+        )
+        report = compile_kind("historical", with_log(log))
+        assert_reporting_twin(self, report)
+        section = markdown_section(report.to_markdown(), "Reporting")
+        self.assertIn("- **VER-TFR-MHR:** 2026-09-01T00:00:00Z (monthly late)", section)
+        self.assertIn(
+            "- **VER-TFR-MRH:** 2026-09-01T00:00:00Z (no reference); "
+            "2026-09-01T00:00:01Z (historical late)",
+            section,
+        )
+
+    def test_both_lapsed_rules_warn_each_at_its_own_location(self) -> None:
+        log = log_of(rule(MHR, JULY), rule(MRH, JULY), name="both-lapsed")
+        report = compile_kind("vdt", with_log(log))
+        notes = reporting_notes(report)
+        self.assertEqual(
+            [(item["code"], item["location"]) for item in notes],
+            [
+                ("reporting_cycle_lapsed", "both-lapsed VER-TFR-MHR"),
+                ("reporting_cycle_lapsed", "both-lapsed VER-TFR-MRH"),
+            ],
+        )
+        self.assertIn("the first MUST VER-TFR-MHR reporting cycle", notes[0]["message"])
+        self.assertIn("the first SHOULD VER-TFR-MRH reporting cycle", notes[1]["message"])
+
+    def test_an_unanchored_clock_raises_no_note(self) -> None:
+        start = datetime(2026, 9, 1, tzinfo=UTC)
+        log = log_of(rule(MHR, start, start), name="not-yet")
+        report = compile_kind("vdt", with_log(log))
+        block = report.document["x-complyroll"]["reporting"]
+        self.assertEqual(block["clocks"][0]["status"], "unanchored")
+        # The only note is the INFO for the rule the log leaves out.
+        self.assertEqual(
+            [(item["code"], item["location"]) for item in reporting_notes(report)],
+            [("reporting_rule_undeclared", "not-yet VER-TFR-MRH")],
+        )
+
+    def test_the_notes_follow_the_change_notes_and_close_the_record_set(self) -> None:
+        inventory = load_inventory(EXAMPLES / "inventory.json")
+        change_set = load_changes(EXAMPLES / "changes.json")
+        evaluations = load_evaluations(ACCEPTED_EVALUATIONS)
+        sets = {
+            log is not None: compile_record_set_from_artifacts(
+                list(ARTIFACTS),
+                options=replace(options(inventory=inventory), changes=change_set, reporting=log),
+                evaluations=evaluations,
+            )
+            for log in (None, self.lapsed)
+        }
+        bare = [item.code for item in sets[False].diagnostics]
+        with_reporting = [item.code for item in sets[True].diagnostics]
+        self.assertTrue([code for code in bare if code.startswith("change_")], bare)
+        # Every note the record set raised without the log, the change notes included, comes
+        # first and unchanged; the two reporting notes close it.
+        self.assertEqual(
+            with_reporting, [*bare, "reporting_cycle_lapsed", "reporting_rule_undeclared"]
+        )
+
     def test_the_section_reads_its_empty_states(self) -> None:
         report = compile_kind("vdt", with_log(log_of(name="empty-log")))
         section = markdown_section(report.to_markdown(), "Reporting")
@@ -829,9 +988,21 @@ def assert_reporting_twin(test: unittest.TestCase, report: CompiledReport) -> No
             f"| {rule_id} | {window['anchor']} | {window['anchorAt']} | {window['dueAt']} "
             f"| {cell(window['resumedAt'])} | {cell(window['reference'])} |",
         )
+    lines = {
+        line.split(":**", 1)[0].removeprefix("- **"): line.split(":** ", 1)[1]
+        for line in section.splitlines()
+        if line.startswith("- **VER-TFR-")
+    }
+    test.assertEqual(set(lines), {item["ruleId"] for item in clocks if item["later"]})
     for item in clocks:
-        for listed in item["later"]:
-            test.assertIn(listed["deliveredAt"], section)
+        if not item["later"]:
+            continue
+        expected = "; ".join(
+            f"{listed['deliveredAt']} "
+            f"({'no reference' if listed['reference'] is None else cell(listed['reference'])})"
+            for listed in item["later"]
+        )
+        test.assertEqual(lines[item["ruleId"]], expected, item["ruleId"])
 
 
 # *--- Command Line ---*
@@ -926,13 +1097,33 @@ class ReportingCommandTests(unittest.TestCase):
         self.assertTrue(err.startswith("error: invalid_input: reporting log cannot be read"), err)
 
     def test_the_log_is_an_input_no_output_may_overwrite(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            log = write_log(Path(directory), LAPSED_LOG)
-            before = log.read_bytes()
-            code, _, err = run([*self.argv("vdt"), "--reporting", str(log), "-o", str(log)])
-            self.assertEqual(code, 1, msg=err)
-            self.assertIn("error: invalid_option: refusing to overwrite the input file", err)
-            self.assertEqual(log.read_bytes(), before)
+        for target in ("-o", "--markdown"):
+            with self.subTest(output=target), tempfile.TemporaryDirectory() as directory:
+                log = write_log(Path(directory), LAPSED_LOG)
+                before = log.read_bytes()
+                other = Path(directory) / ("report.md" if target == "-o" else "report.json")
+                other_flag = "--markdown" if target == "-o" else "-o"
+                code, out, err = run(
+                    [
+                        *self.argv("vdt"),
+                        "--reporting",
+                        str(log),
+                        target,
+                        str(log),
+                        other_flag,
+                        str(other),
+                    ]
+                )
+                self.assertEqual(code, 1, msg=err)
+                self.assertEqual(out, "")
+                self.assertEqual(
+                    err, f"error: invalid_option: refusing to overwrite the input file {log}\n"
+                )
+                self.assertEqual(log.read_bytes(), before)
+                self.assertFalse(other.exists())
+                self.assertEqual(
+                    sorted(path.name for path in Path(directory).iterdir()), [log.name]
+                )
 
     def test_the_help_names_the_option_on_every_report(self) -> None:
         for kind in REPORT_KINDS:
@@ -990,6 +1181,32 @@ class ReportingBothFormsTests(PersistedStoreTestCase):
                     self.assertEqual(outputs["store"], outputs["stateless"])
                     self.assertIn(b'"reporting": {', outputs["store"][0])
                     self.assertIn(b"## Reporting", outputs["store"][1])
+
+
+class ReportingResponseGapOrderTests(StoreCase):
+    """In a store holding a response gap stream, reporting notes precede its divergence notes."""
+
+    def test_the_reporting_notes_come_before_the_response_gap_notes(self) -> None:
+        # The recipe of `test_a_gap_derived_after_the_last_run_is_unrecorded`.
+        self.remediate()
+        self.assertEqual(self.response_gaps()[0], 3)
+        self.ingest(RECURRENCE_ARTIFACTS[1], AFTER_TEXT)
+        self.succeeds(["cases", "correlate", "--db", str(self.database)])
+        self.attest()
+        log = write_log(self.workspace, LAPSED_LOG, "lapsed.json")
+
+        code, out, err = self.report("--reporting", str(log))
+
+        self.assertEqual(code, 0, msg=err)
+        codes = [
+            item["code"]
+            for item in json.loads(out)["x-complyroll"]["diagnostics"]
+            if item["code"].startswith(("reporting_", "response_gap_"))
+        ]
+        self.assertEqual(
+            codes,
+            ["reporting_cycle_lapsed", "reporting_rule_undeclared", "response_gap_unrecorded"],
+        )
 
 
 # *--- Golden ---*
@@ -1116,13 +1333,46 @@ class ReportingGoldenTests(unittest.TestCase):
         self.assertEqual(report.to_markdown(), golden.with_suffix(".md").read_text("utf-8"))
         assert_reporting_twin(self, report)
 
-    def test_each_golden_is_its_base_golden_plus_the_block_and_its_notes(self) -> None:
-        bases = {"historical-reporting": "historical-fixtures"}
-        for name, base in bases.items():
-            with self.subTest(golden=name):
+    def test_each_golden_is_its_run_without_the_log_plus_the_block_section_and_notes(
+        self,
+    ) -> None:
+        # The Class C pair's base is the `historical-fixtures` golden. No golden is the Class B
+        # run without a log, so its base is that run compiled here.
+        bare_b = compile_vdt_report(
+            list(ARTIFACTS),
+            options=with_log(None, certification_class=CertificationClass.B),
+            evaluations=load_evaluations(EXAMPLES / "evaluations.json"),
+        )
+        bases = {
+            "historical-reporting": (
+                (GOLDEN / "historical-fixtures.json").read_text("utf-8"),
+                (GOLDEN / "historical-fixtures.md").read_text("utf-8"),
+            ),
+            "vdt-reporting-lapsed": (bare_b.to_json(), bare_b.to_markdown()),
+        }
+        for name, (base_json, base_markdown) in bases.items():
+            with self.subTest(golden=name, rendering="json"):
                 document = self.golden(name)
-                del document["x-complyroll"]["reporting"]
-                self.assertEqual(document, self.golden(base))
+                extension = document["x-complyroll"]
+                del extension["reporting"]
+                extension["diagnostics"] = [
+                    item
+                    for item in extension["diagnostics"]
+                    if not item["code"].startswith("reporting_")
+                ]
+                self.assertEqual(document, json.loads(base_json))
+            with self.subTest(golden=name, rendering="markdown"):
+                markdown = (GOLDEN / f"{name}.md").read_text("utf-8")
+                section = markdown_section(markdown, "Reporting")
+                self.assertTrue(section)
+                stripped = markdown.replace(f"\n## Reporting\n{section}", "")
+                lines = [
+                    line
+                    for line in stripped.splitlines()
+                    if "reporting_cycle_lapsed" not in line
+                    and "reporting_rule_undeclared" not in line
+                ]
+                self.assertEqual(lines, base_markdown.splitlines())
 
 
 if __name__ == "__main__":

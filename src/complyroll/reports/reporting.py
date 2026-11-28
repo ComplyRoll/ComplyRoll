@@ -206,9 +206,9 @@ def _walk(
 ) -> ReportingClock:
     """Walk one rule's deliveries to as-of: its open cycle then, and every cycle that lapsed.
 
-    The rule coverage's walk follows, written apart from it (ADR 0020): each cycle anchors on
-    the actual delivery that closed the one before, never on a missed due date (ADR 0007
-    Decision 6), so a long lapse is one window.
+    It follows the same rule as coverage's walk and is written apart from it (ADR 0020): each
+    cycle anchors on the actual delivery that closed the one before, never on a missed due date
+    (ADR 0007 Decision 6), so a long lapse is one window.
     """
     if declared is None:
         return ReportingClock(rule_id=rule_id, force=force, status=ReportingStatus.UNDECLARED)

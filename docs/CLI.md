@@ -500,8 +500,10 @@ completedAt".
 `report vdt`, `report avi`, and `report historical` take `--reporting FILE` on both paths: a
 `complyroll.reporting` JSON document in which the operator states, for `VER-TFR-MHR` and
 `VER-TFR-MRH`, when each obligation began and each delivery since. It is read locally and never
-stored, so it sits beside `--db` as `--inventory` does, and the persisted report stays
-byte-identical to the stateless one. Each report gains the `x-complyroll.reporting` block and a
+stored, so it sits beside `--db` as `--inventory` does. For the same log the reporting block is
+the same on both paths, and the whole report is byte-identical wherever its other inputs already
+project identically on both paths; a store that recorded changes keeps the carve-out the change
+block's input has (ADR 0018). Each report gains the `x-complyroll.reporting` block and a
 Markdown `## Reporting` section: both clocks, every reporting cycle that lapsed, and the
 deliveries after `--as-of`. A run without the flag produces exactly the bytes it produced before
 ([ADR 0020](decisions/0020-reporting-recurrence-clocks.md)). The log and the block are described

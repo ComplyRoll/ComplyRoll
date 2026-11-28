@@ -23,6 +23,12 @@ COVERAGE_RULE_IDS = (
     "VDR-TFR-PDD",
     "VDR-TFR-PSD",
 )
+# The reporting cadence rules a reporting log declares, in rule-id order. Resolved lazily too,
+# so a run without a reporting log never depends on them (ADR 0020).
+REPORTING_RULE_IDS = (
+    "VER-TFR-MHR",
+    "VER-TFR-MRH",
+)
 
 
 class PolicyDataError(ValueError):
@@ -254,6 +260,17 @@ class SelectedPolicy:
 
         if rule_id not in COVERAGE_RULE_IDS:
             raise ValueError(f"{rule_id!r} is not a coverage rule")
+        return self.deadline_for_rule(rule_id, anchor)
+
+    def reporting_deadline(self, rule_id: str, anchor: datetime) -> PolicyDeadline:
+        """Return the class-aware due date of one reporting clock from its anchor.
+
+        Only the two reporting cadence rules qualify, the twin of `coverage_deadline`. A
+        policy that does not select the rule raises PolicyRuleNotFoundError (ADR 0020).
+        """
+
+        if rule_id not in REPORTING_RULE_IDS:
+            raise ValueError(f"{rule_id!r} is not a reporting rule")
         return self.deadline_for_rule(rule_id, anchor)
 
     def acceptance_deadline(self, evaluated_at: datetime) -> PolicyDeadline:

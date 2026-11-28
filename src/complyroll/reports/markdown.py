@@ -43,6 +43,7 @@ from .model import (
     iso,
 )
 from .projection import attestation_groups
+from .reporting_input import Delivery
 from .response_gaps import (
     ATTESTATION_LAPSE_SOURCE_TYPE,
     PLAN_LAPSE_SOURCE_TYPE,
@@ -718,6 +719,81 @@ def _optional_int(value: int | None) -> str:
     return "n/a" if value is None else str(value)
 
 
+# *--- Reporting ---*
+
+
+def write_reporting(write: Callable[[str], None], metadata: ReportMetadata) -> None:
+    """Write the Reporting section, the twin of `x-complyroll.reporting` (ADR 0020).
+
+    Every clock, lapsed window and later delivery the block carries is written here, from the
+    same reporting result. Nothing is written when the run was given no reporting log.
+    """
+
+    reporting = metadata.reporting
+    if reporting is None:
+        return
+    log = reporting.log
+    write("## Reporting")
+    write("")
+    write(
+        f"Reporting clocks of the log {_cell(log.name)} ({log.size_bytes} bytes, SHA-256 "
+        f"{log.sha256}) as of {iso(reporting.as_of)}, with clocks from rules dataset commit "
+        f"{metadata.rules_provenance.commit}."
+    )
+    write("")
+
+    write("### Reporting clocks")
+    write("")
+    write("| Rule | Force | Since | Status | Anchor | Anchored at | Due at | Reference |")
+    write("|---|---|---|---|---|---|---|---|")
+    for clock in reporting.clocks:
+        write(
+            f"| {clock.rule_id} | {clock.force.value} | {_optional_iso(clock.since)} "
+            f"| {clock.status.value} | {'n/a' if clock.anchor is None else clock.anchor.value} "
+            f"| {_optional_iso(clock.anchor_at)} | {_optional_iso(clock.due_at)} "
+            f"| {_optional_cell(clock.reference)} |"
+        )
+    write("")
+
+    write("### Lapsed reporting cycles")
+    write("")
+    windows = [(clock, window) for clock in reporting.clocks for window in clock.windows]
+    if not windows:
+        write("No reporting cycle lapsed.")
+    else:
+        write("| Rule | Anchor | Anchored at | Due at | Resumed at | Reference |")
+        write("|---|---|---|---|---|---|")
+        for clock, window in windows:
+            write(
+                f"| {clock.rule_id} | {window.anchor.value} | {iso(window.anchor_at)} "
+                f"| {iso(window.due_at)} | {_optional_iso(window.resumed_at)} "
+                f"| {_optional_cell(window.reference)} |"
+            )
+    write("")
+
+    write("### Deliveries after as-of")
+    write("")
+    lines = [
+        f"- **{clock.rule_id}:** " + "; ".join(_delivery_text(item) for item in clock.later)
+        for clock in reporting.clocks
+        if clock.later
+    ]
+    for line in lines or ["No delivery is stated after as-of."]:
+        write(line)
+    write("")
+
+
+def _delivery_text(item: Delivery) -> str:
+    """Name one listed delivery by its instant and its reference, when it declares one."""
+
+    reference = "no reference" if item.reference is None else _cell(item.reference)
+    return f"{iso(item.delivered_at)} ({reference})"
+
+
+def _optional_cell(value: str | None) -> str:
+    return "n/a" if value is None else _cell(value)
+
+
 # *--- Diagnostics and Footer ---*
 
 
@@ -956,5 +1032,6 @@ __all__ = [
     "write_inputs",
     "write_kev_summary",
     "write_provenance",
+    "write_reporting",
     "write_vulnerability_table",
 ]

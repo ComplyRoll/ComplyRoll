@@ -10,7 +10,8 @@ report. Only their count is published, so a reader can reconcile this document w
 the Vulnerability Detail Report for the same period.
 
 The Markdown twin is a rendering of the same data in a consistent human-readable form
-(CDS-CSO-CBF). It is not the monthly human-readable report `VER-TFR-MHR`.
+(CDS-CSO-CBF). It is not the monthly human-readable report `VER-TFR-MHR`, whose
+cadence ComplyRoll measures from the operator's declared reporting log (ADR 0020).
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ from .markdown import (
     write_inputs,
     write_kev_summary,
     write_provenance,
+    write_reporting,
     write_vulnerability_table,
 )
 from .model import (
@@ -151,6 +153,7 @@ def project_avi(record_set: CompiledRecordSet) -> CompiledAviReport:
         changes=record_set.changes,
         change_gaps=record_set.change_gaps,
         change_gap_records=record_set.change_gap_records,
+        reporting=record_set.reporting,
     )
     document = _build_avi_document(
         tuple(reported), metadata, tuple(diagnostics), active_not_reported=active
@@ -280,6 +283,7 @@ def _render_avi_markdown(report: CompiledAviReport) -> str:
     write_inputs(write, metadata)
     write_coverage(write, metadata)
     write_changes(write, metadata)
+    write_reporting(write, metadata)
     write_diagnostics_section(write, report.diagnostics)
     write_footer(write)
     return "\n".join(lines) + "\n"

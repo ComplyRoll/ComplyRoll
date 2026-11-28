@@ -85,7 +85,8 @@ per-ruleset dates from the dataset, not the program-wide ones.
 for every class. `VER-TFR-MAV` (192-day accepted-vulnerability categorization) and
 `VER-TFR-MHR` (monthly human-readable report) are MUST. The official `overdueStatus` definition
 points at EVU and MAV. A missed PAIN target is overdue against a SHOULD target and must be
-labeled as such, not as a MUST violation.
+labeled as such, not as a MUST violation. The reporting clocks publish their force beside each
+clock for the same reason: `VER-TFR-MHR` MUST, `VER-TFR-MRH` SHOULD (ADR 0020).
 
 ### Reportable-incident thresholds
 
@@ -162,9 +163,11 @@ provider's own `estimatedAt`, which carries no FedRAMP force of its own; the rec
 `VDR-CSO-FAV`. A passed `VDR-TFR-PVR` target is not recorded again: `overdueStatus` already
 publishes it. The response action it reads is the evaluation's planned and completed reductions,
 the official Common Definitions fields; the action's kind, owner and evidence are not carried. The
-`VER-TFR-MHR` and `VER-TFR-MRH` recurrence clocks are still carried in Phase 3. A recorded
-response gap is evidence that the provider's process failed and was noticed, not a determination
-that the provider meets `VDR-CSO-FAV`. Stale coverage and missing resources
+`VER-TFR-MHR` and `VER-TFR-MRH` recurrence clocks are published from a declared reporting log
+(ADR 0020): a lapsed reporting cycle is a response process failure by the dataset's definition of
+"Vulnerability Response", and every report warns about an open one, but it is not yet recorded as
+a case. A recorded response gap is evidence that the provider's process failed and was noticed,
+not a determination that the provider meets `VDR-CSO-FAV`. Stale coverage and missing resources
 are measured by the coverage and freshness checks below, and become cases when the operator asks
 for them. A clean SARIF run is
 evidence, as a PASS observation of its scope (ADR 0015 decision 1). Some detection failures still
@@ -359,8 +362,8 @@ from the pinned canonical dataset.
 | Non-drift-prone resource detection | 1 month, SHOULD | `VDR-TFR-PCD` clock per inventory entry |
 | Non-machine verification/validation | 3 months, MUST | `VDR-TFR-NMV` clock on attestations |
 | Complete evaluation | 5 days from detection, SHOULD | Evaluation due date |
-| Human-readable activity report | Monthly, MUST | Not mapped; the Markdown twins are renderings of the JSON reports, not this report (ADR 0010) |
-| Historical JSON activity | Every 14 days, SHOULD | `report historical` compiles the whole-population snapshot as of a given instant; the cadence is the operator's |
+| Human-readable activity report | Monthly, MUST | `VER-TFR-MHR` clock from the declared reporting log (ADR 0020); the report itself is not mapped, and the Markdown twins are renderings of the JSON reports, not this report (ADR 0010) |
+| Historical JSON activity | Every 14 days, SHOULD | `VER-TFR-MRH` clock from the declared reporting log (ADR 0020); `report historical` compiles the whole-population snapshot as of a given instant, and the cadence is the operator's to keep |
 | Accepted-vulnerability categorization | 192 days from evaluation, MUST | Escalation; never automatic acceptance |
 
 ### Current Class C PAIN response targets
@@ -461,9 +464,15 @@ can publish them with authorization, logging, redaction, and availability contro
 - Do not read the historical report as a window. `report historical` is a snapshot of the whole
   known population as of one instant, with `finalDisposition` distinguishing disposed records
   from open ones, and the retrieval cadence of `VER-TFR-MRH` (once a month for Class B, every
-  14 days for Class C, both SHOULD) is the operator's to schedule.
+  14 days for Class C, both SHOULD) is the operator's to schedule. ComplyRoll measures the cadence
+  from the declared reporting log (ADR 0020), and a compile of `report historical` is not a
+  delivery.
 - Do not call a Markdown twin the monthly human-readable report. The twins are renderings of the
-  JSON reports under `CDS-CSO-CBF`; `VER-TFR-MHR` is not mapped.
+  JSON reports under `CDS-CSO-CBF`; the content of the `VER-TFR-MHR` report is not mapped. Its
+  clock measures the provider's declared delivery of whatever its monthly report is.
+- Do not read a `current` reporting clock as proof a report was delivered, complete or received.
+  The reporting log is the operator's statement, and a provider that declares no log is not
+  measured at all.
 - Do not read a `current` coverage status as compliance with a detection rule, a clean run as a
   clean scope, or an examined resource as a verified one. Coverage is only as complete as the
   inventory the provider supplied.

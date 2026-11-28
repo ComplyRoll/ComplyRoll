@@ -76,6 +76,7 @@ from .reports import (
     load_evaluations,
     load_inventory,
     load_kev_catalog,
+    load_reporting_log,
     parse_rfc3339,
 )
 from .reports.change_gaps import CHANGE_GAP_SOURCE_TYPE, change_gap_change_id
@@ -611,6 +612,16 @@ def _add_report_arguments(parser: argparse.ArgumentParser, *, period: bool) -> N
         help=(
             "declared change file JSON to read detection obligations from; needs --inventory "
             "(read locally, never stored)"
+        ),
+    )
+    # Appends for the reason `--kev` does: a second reporting log is refused, not silently kept.
+    parser.add_argument(
+        "--reporting",
+        action="append",
+        metavar="FILE",
+        help=(
+            "declared reporting log JSON to measure the VER-TFR-MHR and VER-TFR-MRH reporting "
+            "clocks against (read locally, never stored)"
         ),
     )
     parser.add_argument(
@@ -1504,6 +1515,7 @@ def _run_report(args: argparse.Namespace, command: _ReportCommand) -> int:
     kev_paths = [Path(item) for item in (args.kev or ())]
     inventory_paths = [Path(item) for item in (args.inventory or ())]
     changes_paths = [Path(item) for item in (args.changes or ())]
+    reporting_paths = [Path(item) for item in (args.reporting or ())]
 
     conflict = _report_source_conflict(args, command.name)
     if conflict is not None:
@@ -1525,6 +1537,12 @@ def _run_report(args: argparse.Namespace, command: _ReportCommand) -> int:
             stderr,
             "invalid_option",
             f"report {command.name} takes one --changes file, not {len(changes_paths)}",
+        )
+    if len(reporting_paths) > 1:
+        return _fail(
+            stderr,
+            "invalid_option",
+            f"report {command.name} takes one --reporting file, not {len(reporting_paths)}",
         )
     if changes_paths and not inventory_paths:
         return _fail(
@@ -1567,6 +1585,7 @@ def _run_report(args: argparse.Namespace, command: _ReportCommand) -> int:
                 *kev_paths,
                 *inventory_paths,
                 *changes_paths,
+                *reporting_paths,
                 *(item for item in (evaluations_path, database) if item),
             ),
         )
@@ -1575,6 +1594,7 @@ def _run_report(args: argparse.Namespace, command: _ReportCommand) -> int:
         kev_catalog = load_kev_catalog(kev_paths[0]) if kev_paths else None
         inventory = load_inventory(inventory_paths[0]) if inventory_paths else None
         change_set = load_changes(changes_paths[0]) if changes_paths else None
+        reporting_log = load_reporting_log(reporting_paths[0]) if reporting_paths else None
         options = ReportOptions(
             certification_class=CertificationClass(args.certification_class),
             package_uri=args.package_uri,
@@ -1590,6 +1610,7 @@ def _run_report(args: argparse.Namespace, command: _ReportCommand) -> int:
             record_coverage_gaps=args.record_coverage_gaps,
             changes=change_set,
             record_change_gaps=args.record_change_gaps,
+            reporting=reporting_log,
         )
         evaluations = load_evaluations(evaluations_path) if evaluations_path else None
     except ReportInputError as exc:
@@ -1810,9 +1831,10 @@ def _report_source_conflict(args: argparse.Namespace, command_name: str) -> str 
     sources of truth. Naming neither leaves nothing to compile. The message names the
     command the operator ran, so a refusal reads back as their own invocation.
 
-    `--kev` and `--inventory` are absent from this list on purpose: no store holds a CISA
-    KEV catalog or an information resource inventory, so each is a per-run input on both
-    paths and never a second source of truth (ADR 0012, ADR 0015).
+    `--kev`, `--inventory` and `--reporting` are absent from this list on purpose: no store
+    holds a CISA KEV catalog, an information resource inventory or a reporting log, so each is
+    a per-run input on both paths and never a second source of truth (ADR 0012, ADR 0015,
+    ADR 0020).
     `--record-failed-imports` is on it because a store already recorded or refused its
     failures when `ingest` read them (ADR 0014). `--record-coverage-gaps` is on it because
     a report run never records a gap into a store; what a store holds is its own record

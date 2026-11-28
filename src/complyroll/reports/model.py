@@ -25,6 +25,8 @@ from .coverage import CoverageResult, CoverageWindow
 from .evaluations import EvaluationInput, record_label
 from .inventory import Inventory
 from .kev import KevCatalog, KevClock
+from .reporting import ReportingResult
+from .reporting_input import ReportingLog
 
 # NOTE: `changes` imports `ReportDiagnostic` from this module, so its projection is a
 # type-only import here.
@@ -154,6 +156,9 @@ REPORT_DIAGNOSTIC_CODES: Final[tuple[str, ...]] = (
     "report_period_missing",
     "report_read_failed",
     "report_too_large",
+    "reporting_cycle_lapsed",
+    "reporting_rule_unavailable",
+    "reporting_rule_undeclared",
     "response_gap_contradicted",
     "response_gap_earlier_detection",
     "response_gap_unmatched",
@@ -201,6 +206,9 @@ class ReportOptions:
     reads it (ADR 0015). `changes` is a per-run input read against that inventory, so it
     needs one too (ADR 0018). `record_change_gaps` makes each change window that closed with
     no verification a system record of the run, so it needs the change set (ADR 0018).
+    `reporting` is a per-run input like `inventory` and needs nothing else: with one, every
+    report carries the reporting block measured against it; without one, nothing reads the
+    reporting rules and no report changes (ADR 0020).
     """
 
     certification_class: CertificationClass
@@ -215,6 +223,7 @@ class ReportOptions:
     record_coverage_gaps: bool = False
     changes: ChangeSet | None = None
     record_change_gaps: bool = False
+    reporting: ReportingLog | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.certification_class, CertificationClass):
@@ -250,6 +259,8 @@ class ReportOptions:
             raise ValueError(
                 "record_change_gaps needs changes, whose closed windows the gaps record"
             )
+        if self.reporting is not None and not isinstance(self.reporting, ReportingLog):
+            raise TypeError("reporting must be a ReportingLog")
         # Constructing the profile validates the calendar timezone at the boundary.
         CertificationProfile(
             self.certification_class,
@@ -581,6 +592,7 @@ class ReportMetadata:
     changes: ChangeProjection | None = None
     change_gaps: tuple[str, ...] = ()
     change_gap_records: Mapping[ChangeObligation, str | None] | None = None
+    reporting: ReportingResult | None = None
 
     @property
     def attestation(self) -> datetime | None:
@@ -633,7 +645,8 @@ class CompiledRecordSet:
     is the change projection when the options carry a change file, published whole at as-of
     as coverage is. `change_gaps` and `change_gap_records` are its twins of the two coverage
     gap fields: the second maps each obligation row whose window closed, and only those, and
-    only a change-gap-aware compile sets it (ADR 0018).
+    only a change-gap-aware compile sets it (ADR 0018). `reporting` is the reporting projection
+    when the options carry a reporting log, published whole at as-of on both paths (ADR 0020).
     """
 
     records: tuple[CompiledVulnerability, ...]
@@ -650,6 +663,7 @@ class CompiledRecordSet:
     changes: ChangeProjection | None = None
     change_gaps: tuple[str, ...] = ()
     change_gap_records: Mapping[ChangeObligation, str | None] | None = None
+    reporting: ReportingResult | None = None
 
 
 # *--- Helper Functions ---*

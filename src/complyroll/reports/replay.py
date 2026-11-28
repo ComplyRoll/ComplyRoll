@@ -120,6 +120,8 @@ def compile_record_set_from_history(
     `options.changes` is refused too: a store never read that file, so a block built here
     would claim an input the history does not hold. The store's own recorded changes feed the
     block instead, and with no inventory there is no block to feed (ADR 0018).
+    `options.reporting` is read here as on the stateless path: no store holds a reporting log,
+    so it is a per-run input on both, and the two blocks are the same bytes (ADR 0020).
     """
 
     if not isinstance(options, ReportOptions):

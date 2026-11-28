@@ -703,6 +703,63 @@ type, `response_gap.plan_lapsed` v1, so `response_gap.recorded` keeps its bytes.
 A store that holds a `response_gap.plan_lapsed` head is schema version 8, and one that records only
 the two earlier kinds stays at 7.
 
+## Reporting log and reporting clocks
+
+`VER-TFR-MHR` (a human-readable activity report at least monthly, MUST) and `VER-TFR-MRH`
+(historical activity in JSON, updated at least monthly for Class B and every 14 days for Class C,
+SHOULD) set a reporting cadence. ComplyRoll delivers neither report and cannot see a delivery, so
+the operator states each one in a declared reporting log, `--reporting FILE`, a per-run input on
+both paths that is never stored (ADR 0020):
+
+```json
+{
+  "schema": "complyroll.reporting",
+  "schemaVersion": 1,
+  "name": "example-reporting-log",
+  "rules": [
+    {"ruleId": "VER-TFR-MHR", "since": "2026-07-01T00:00:00Z",
+     "deliveries": [{"deliveredAt": "2026-07-28T15:00:00Z", "reference": "ticket 1234"}]}
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `name` | The inventory's name rule: 1 to 128 printable ASCII characters, no leading or trailing space |
+| `rules` | An array; each rule appears once, and an empty array leaves both rules undeclared |
+| `ruleId` | `VER-TFR-MHR` or `VER-TFR-MRH` |
+| `since` | Required. When the obligation began, an RFC 3339 instant read in UTC |
+| `deliveries` | Optional; absent, null and empty read alike. At most 10,000 per rule |
+| `deliveredAt` | Required. No two of one rule at one instant, and none before the rule's `since` |
+| `reference` | Optional text of at most 512 characters pointing at the operator's own evidence |
+
+The reader holds the file to 1 MiB and nesting depth 16, refuses unknown keys at every level, and
+keeps every instant inside the years 1970 through 9000 UTC. The log is identified by the SHA-256
+of its raw bytes.
+
+### The reporting block
+
+A report given a log carries `x-complyroll.reporting`; one given none carries no key, so its
+bytes are unchanged. The block names the log (`log`: `name`, `sha256`, `sizeBytes`), the as-of
+(`asOf`), and `clocks`, one per rule in rule id order whether or not the log lists it:
+
+| Field | Meaning |
+|---|---|
+| `ruleId` / `force` | The rule and its force under the run's class: `VER-TFR-MHR` MUST, `VER-TFR-MRH` SHOULD |
+| `since` | The declared start, or null when the log does not list the rule |
+| `status` | `current`, `lapsed` (the open cycle is past due), `unanchored` (`since` is after as-of), or `undeclared` |
+| `anchor` / `anchorAt` | What the open cycle runs from, `declared` or `delivery`, and when; null when the clock does not run |
+| `dueAt` | When the open cycle falls due, from the pinned dataset in the run's class and calendar zone |
+| `reference` | The anchoring delivery's reference, or null |
+| `windows` | Every cycle that lapsed, in time order: `anchor`, `anchorAt`, `dueAt`, `reference`, and `resumedAt`, the delivery that closed it, null while it is still open |
+| `later` | Each delivery after as-of, `deliveredAt` and `reference`, listed and never used |
+
+Each cycle anchors on the actual delivery that closed the one before, never on the missed due date
+(ADR 0007 Decision 6), so a long lapse is one window. A delivery exactly at its cycle's due instant
+is on time, and one exactly at as-of counts. A lapsed reporting cycle is a response process failure
+(`VDR-CSO-FAV`); every report warns about an open one with `reporting_cycle_lapsed`, and no case is
+recorded for it yet.
+
 ## Report extension (x-complyroll)
 
 Everything ComplyRoll adds beyond the official minimum structure lives under one `x-complyroll`
@@ -717,7 +774,8 @@ recorded, not that it was recorded by `dueAt`, and no field reports lateness, AD
 (`observationIds`, `resources`), the detection-time source (`detectedAtSource`: `artifact`,
 `artifact-partial`, `attestation`, or `system` for a detection process failure, a coverage gap,
 or a change detection gap), and the evaluator and rationale (`evaluator`, `rationale`). The KEV
-keys, `detectionFailures`, `coverage`, and `changes` described above live under the same key.
+keys, `detectionFailures`, `coverage`, `changes`, and `reporting` described above live under the
+same key.
 
 The JSON is the complete machine record. The Markdown twin renders the same records for a reader,
 with a detail section per vulnerability, and a parity test checks that the twin states every

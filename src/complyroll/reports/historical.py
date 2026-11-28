@@ -9,7 +9,8 @@ the per-case evaluation timeline has no slot in the official item and stays on
 `complyroll cases history`. Because both paths read only current state, the stateless
 compile and the rebuild from history produce the same bytes.
 
-ComplyRoll does not schedule the retrieval cadence the rule sets; the operator does.
+ComplyRoll does not schedule the retrieval cadence the rule sets; the operator does,
+and ComplyRoll measures it from the operator's declared reporting log (ADR 0020).
 The Markdown twin is a rendering of the same data in a consistent human-readable form
 (CDS-CSO-CBF). It is not the monthly human-readable report `VER-TFR-MHR`.
 """
@@ -37,6 +38,7 @@ from .markdown import (
     write_inputs,
     write_kev_summary,
     write_provenance,
+    write_reporting,
     write_vulnerability_table,
 )
 from .model import (
@@ -146,6 +148,7 @@ def project_historical(record_set: CompiledRecordSet) -> CompiledHistoricalRepor
         changes=record_set.changes,
         change_gaps=record_set.change_gaps,
         change_gap_records=record_set.change_gap_records,
+        reporting=record_set.reporting,
     )
     document = _build_historical_document(records, active, accepted, metadata, diagnostics)
     validation = validate_document(ReportSchema.HISTORICAL_ACTIVITY, document)
@@ -231,6 +234,7 @@ def _render_historical_markdown(report: CompiledHistoricalReport) -> str:
     write_inputs(write, metadata)
     write_coverage(write, metadata)
     write_changes(write, metadata)
+    write_reporting(write, metadata)
     write_diagnostics_section(write, report.diagnostics)
     write_footer(write)
     return "\n".join(lines) + "\n"

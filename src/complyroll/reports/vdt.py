@@ -40,6 +40,7 @@ from .markdown import (
     write_inputs,
     write_kev_summary,
     write_provenance,
+    write_reporting,
     write_vulnerability_table,
 )
 from .model import (
@@ -185,6 +186,7 @@ def project_vdt(record_set: CompiledRecordSet) -> CompiledVdtReport:
         changes=record_set.changes,
         change_gaps=record_set.change_gaps,
         change_gap_records=record_set.change_gap_records,
+        reporting=record_set.reporting,
     )
     document = _build_document(tuple(records), metadata, tuple(diagnostics))
     validation = validate_document(ReportSchema.VULNERABILITY_DETAIL, document)
@@ -355,6 +357,7 @@ def _render_markdown(report: CompiledVdtReport) -> str:
     write_inputs(write, metadata)
     write_coverage(write, metadata)
     write_changes(write, metadata)
+    write_reporting(write, metadata)
     write_diagnostics_section(write, report.diagnostics)
     write_footer(write)
     return "\n".join(lines) + "\n"

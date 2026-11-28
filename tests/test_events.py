@@ -348,6 +348,16 @@ GOOD_PAYLOADS["response_gap.plan_lapsed"] = {
     "estimatedAt": "2026-08-12T16:00:00Z",
     "targetRating": 2,
 }
+#: The head of a lapsed reporting cycle's stream: a monthly cycle from 1 July that fell due on
+#: 1 August with no delivery declared by then (ADR 0020, section of 2026-11-28).
+GOOD_PAYLOADS["response_gap.reporting_lapsed"] = {
+    "rule": "VER-TFR-MHR",
+    "contextKey": "VER-TFR-MHR:cycle:2026-07-01T00:00:00Z:2026-08-01T00:00:00Z",
+    "dueAt": "2026-08-01T00:00:00Z",
+    "anchor": "declared",
+    "anchorAt": "2026-07-01T00:00:00Z",
+    "logSha256": DIGEST,
+}
 #: The known-good payload a pointer is filled on when the default payload holds it as null.
 POINTER_PAYLOADS: dict[tuple[str, str], dict[str, Any]] = {
     ("response_gap.recorded", "/firstSeenAt"): GOOD_LAPSE_HEAD,
@@ -511,6 +521,7 @@ EXPECTED_TIMESTAMP_POINTERS: dict[str, tuple[str, ...]] = {
         "/windowClosedAt",
     ),
     "response_gap.plan_lapsed": ("/estimatedAt",),
+    "response_gap.reporting_lapsed": ("/anchorAt", "/dueAt"),
     # The two `observation.recorded` timestamps are read back through
     # `Observation.from_canonical_dict`, which is stricter than parsing, so they are
     # deliberately absent from the parsed set.
@@ -3428,7 +3439,7 @@ class FailureSchemaMarkingTests(unittest.TestCase):
             connection.execute(statement)
 
     def test_a_new_store_is_created_at_schema_1(self) -> None:
-        self.assertEqual(SUPPORTED_SCHEMA_VERSION, 8)
+        self.assertEqual(SUPPORTED_SCHEMA_VERSION, 9)
         self.assertEqual(HELD_FAILURE_SCHEMA_VERSION, 3)
         self.assertEqual(self.store.schema_version, 1)
         self.assertEqual(self.migrations(), [self.FIRST])
@@ -3642,16 +3653,16 @@ class FailureSchemaMarkingTests(unittest.TestCase):
 
     def test_a_store_newer_than_the_supported_schema_is_refused(self) -> None:
         self.record_failure()
-        self.damage("PRAGMA user_version = 9")
+        self.damage("PRAGMA user_version = 10")
 
         with self.assertRaises(UnsupportedSchemaError) as caught:
             SQLiteEventStore(self.path)
 
-        self.assertIn("database schema 9 is newer than supported schema 8", str(caught.exception))
+        self.assertIn("database schema 10 is newer than supported schema 9", str(caught.exception))
 
     def test_the_required_schema_must_be_one_this_build_knows(self) -> None:
         event = NewEvent("failure.recorded", NOW, failure_head())
-        for value in (0, 9, True, "2"):
+        for value in (0, 10, True, "2"):
             with self.subTest(requires_schema=value):
                 with self.assertRaises(ValueError) as caught:
                     self.store.append(
@@ -3661,7 +3672,7 @@ class FailureSchemaMarkingTests(unittest.TestCase):
                         requires_schema=value,  # type: ignore[arg-type]
                     )
 
-                self.assertIn("requires_schema must be between 1 and 8", str(caught.exception))
+                self.assertIn("requires_schema must be between 1 and 9", str(caught.exception))
         self.assertEqual(self.store.latest_sequence, 0)
 
 

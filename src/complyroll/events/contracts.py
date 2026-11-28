@@ -33,7 +33,7 @@ from complyroll.models import (
     ObservationOrigin,
     SourceSeverity,
 )
-from complyroll.policy import COVERAGE_RULE_IDS
+from complyroll.policy import COVERAGE_RULE_IDS, REPORTING_RULE_IDS
 from complyroll.store.sqlite import shown
 
 #: Statuses that record a disposition. `new`, `evaluating`, and `active` are not
@@ -90,6 +90,11 @@ RESPONSE_GAP_STREAM_SCHEMA_VERSION: Final = 7
 #: store that records only the two earlier kinds stays at 7 and readable by a build that knows
 #: only schema 7, as a failure stream marks 2 and a hold 3.
 RESPONSE_GAP_PLAN_SCHEMA_VERSION: Final = 8
+#: The store schema a reporting lapse head needs (ADR 0020, section of 2026-11-28). A store is
+#: marked 9 by the transaction that first writes a `response_gap.reporting_lapsed` stream, so a
+#: store that records only the three earlier kinds stays at its version and readable by a build
+#: that knows only schema 8.
+RESPONSE_GAP_REPORTING_SCHEMA_VERSION: Final = 9
 TRACKING_ID_PATTERN: Final = re.compile(r"^case-[0-9a-f]{16}$")
 
 #: Stream-id components may not contain the separator, so a stream id parses back.
@@ -627,8 +632,33 @@ RESPONSE_GAP_PLAN_LAPSED_V1: Final[dict[str, Any]] = _schema(
     },
 )
 
+#: The event type of a lapsed reporting cycle's head (ADR 0020, section of 2026-11-28).
+RESPONSE_GAP_REPORTING_LAPSED: Final = "response_gap.reporting_lapsed"
+#: The anchors a reporting cycle runs from: the obligation's declared start, or a delivery.
+REPORTING_ANCHOR_VALUES: Final[tuple[str, ...]] = ("declared", "delivery")
+
+#: The head of a lapsed reporting cycle's stream, followed by exactly one
+#: `observation.recorded`: the record of one cycle that fell due with no delivery declared by
+#: then. A third head type on the same stream kind, so the two earlier heads keep their bytes.
+#: Every field is required and restates a field of the record, the shape of `coverage.recorded`.
+RESPONSE_GAP_REPORTING_LAPSED_V1: Final[dict[str, Any]] = _schema(
+    RESPONSE_GAP_REPORTING_LAPSED,
+    {
+        "rule": {"enum": list(REPORTING_RULE_IDS)},
+        "contextKey": _NON_BLANK_TEXT,
+        "dueAt": _UTC_TIMESTAMP,
+        "anchor": {"enum": list(REPORTING_ANCHOR_VALUES)},
+        "anchorAt": _UTC_TIMESTAMP,
+        "logSha256": _SHA256,
+    },
+)
+
 #: The heads a response gap stream may open with; each names the kinds of record it carries.
-RESPONSE_GAP_HEAD_TYPES: Final[tuple[str, ...]] = (RESPONSE_GAP_RECORDED, RESPONSE_GAP_PLAN_LAPSED)
+RESPONSE_GAP_HEAD_TYPES: Final[tuple[str, ...]] = (
+    RESPONSE_GAP_RECORDED,
+    RESPONSE_GAP_PLAN_LAPSED,
+    RESPONSE_GAP_REPORTING_LAPSED,
+)
 
 #: The one registry every writer validates against (ADR 0008 Decision 1).
 EVENT_CONTRACTS: Final[dict[tuple[str, int], dict[str, Any]]] = {
@@ -648,6 +678,7 @@ EVENT_CONTRACTS: Final[dict[tuple[str, int], dict[str, Any]]] = {
     (CHANGE_GAP_RECORDED, 1): CHANGE_GAP_RECORDED_V1,
     (RESPONSE_GAP_RECORDED, 1): RESPONSE_GAP_RECORDED_V1,
     (RESPONSE_GAP_PLAN_LAPSED, 1): RESPONSE_GAP_PLAN_LAPSED_V1,
+    (RESPONSE_GAP_REPORTING_LAPSED, 1): RESPONSE_GAP_REPORTING_LAPSED_V1,
 }
 
 EVENT_TYPES: Final[tuple[str, ...]] = tuple(
@@ -1230,6 +1261,7 @@ __all__ = [
     "FAILURE_STREAM_SCHEMA_VERSION",
     "HELD_FAILURE_SCHEMA_VERSION",
     "OBSERVATION_RECORDED_V1",
+    "REPORTING_ANCHOR_VALUES",
     "RESPONSE_GAP_ATTESTATION_RULE",
     "RESPONSE_GAP_HEAD_TYPES",
     "RESPONSE_GAP_KIND_VALUES",
@@ -1238,6 +1270,9 @@ __all__ = [
     "RESPONSE_GAP_PLAN_SCHEMA_VERSION",
     "RESPONSE_GAP_RECORDED",
     "RESPONSE_GAP_RECORDED_V1",
+    "RESPONSE_GAP_REPORTING_LAPSED",
+    "RESPONSE_GAP_REPORTING_LAPSED_V1",
+    "RESPONSE_GAP_REPORTING_SCHEMA_VERSION",
     "RESPONSE_GAP_STREAM_EVENT_TYPES",
     "RESPONSE_GAP_STREAM_PREFIX",
     "RESPONSE_GAP_STREAM_SCHEMA_VERSION",

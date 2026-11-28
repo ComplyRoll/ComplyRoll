@@ -23,6 +23,12 @@ COVERAGE_RULE_IDS = (
     "VDR-TFR-PDD",
     "VDR-TFR-PSD",
 )
+# The reporting cadence rules a reporting log declares, in rule-id order. Resolved lazily too,
+# so a run without a reporting log never depends on them (ADR 0020).
+REPORTING_RULE_IDS = (
+    "VER-TFR-MHR",
+    "VER-TFR-MRH",
+)
 
 
 class PolicyDataError(ValueError):

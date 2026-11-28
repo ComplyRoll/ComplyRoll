@@ -2,6 +2,7 @@
 
 from .rules import (
     COVERAGE_RULE_IDS,
+    REPORTING_RULE_IDS,
     CertificationClass,
     CertificationPath,
     CertificationProfile,
@@ -35,6 +36,7 @@ from .source import (
 __all__ = [
     "COVERAGE_RULE_IDS",
     "MAX_RULE_SOURCE_BYTES",
+    "REPORTING_RULE_IDS",
     "CertificationClass",
     "CertificationPath",
     "CertificationProfile",

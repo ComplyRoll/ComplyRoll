@@ -73,6 +73,15 @@ from .replay import (
     compile_vdt_report_from_history,
     derive_changes_from_history,
 )
+from .reporting_input import (
+    MAX_REPORTING_BYTES,
+    MAX_REPORTING_DELIVERIES,
+    Delivery,
+    ReportingLog,
+    ReportingRule,
+    load_reporting_log,
+    parse_reporting_log,
+)
 from .vdt import CompiledVdtReport, compile_records, compile_vdt_report, project_vdt
 
 __all__ = [
@@ -90,6 +99,8 @@ __all__ = [
     "MAX_INVENTORY_RESOURCES",
     "MAX_KEV_CATALOG_BYTES",
     "MAX_KEV_ENTRIES",
+    "MAX_REPORTING_BYTES",
+    "MAX_REPORTING_DELIVERIES",
     "REPORT_DIAGNOSTIC_CODES",
     "AcceptedVulnerability",
     "Change",
@@ -105,6 +116,7 @@ __all__ = [
     "CompiledReport",
     "CompiledVdtReport",
     "CompiledVulnerability",
+    "Delivery",
     "DetectionAttestation",
     "EvaluationInput",
     "EvaluationMatch",
@@ -122,6 +134,8 @@ __all__ = [
     "ReportInputError",
     "ReportMetadata",
     "ReportOptions",
+    "ReportingLog",
+    "ReportingRule",
     "StoredChangeSet",
     "compile_avi_report",
     "compile_avi_report_from_history",
@@ -138,10 +152,12 @@ __all__ = [
     "load_evaluations",
     "load_inventory",
     "load_kev_catalog",
+    "load_reporting_log",
     "parse_changes",
     "parse_evaluations",
     "parse_inventory",
     "parse_kev_catalog",
+    "parse_reporting_log",
     "parse_rfc3339",
     "project_avi",
     "project_historical",

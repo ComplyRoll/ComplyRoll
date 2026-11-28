@@ -1247,9 +1247,10 @@ an exit code. A run given no log publishes no block and measures nothing. A cloc
 operator's declared delivery only: not the report's content, who received it, or when the line
 was added to the log. Only an open lapsed cycle raises the warning; a cycle that lapsed and was
 then delivered is published in the block and the Markdown table and raises none. No report
-records a lapse as a case. In a store, `cases response-gaps --reporting FILE` does: with
-`tests/fixtures/reporting-recorded.json` it records two lapsed cycles, one per rule, and a report
-from that store given the log marks each window recorded with its tracking id. That run is
+records a lapse. In a store, `cases response-gaps --reporting FILE` does: with
+`tests/fixtures/reporting-recorded.json` it records two lapsed cycles, one per rule, as system
+observations, the next `cases correlate` opens their cases, and a report from that store given the
+log marks each window recorded with its tracking id. That run is
 `tests/golden/historical-reporting-lapse.{json,md}` (ADR 0020, section of 2026-11-28).
 
 ## Verifying the log

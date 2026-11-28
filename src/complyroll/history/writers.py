@@ -69,13 +69,20 @@ from complyroll.models import (
     Observation,
     ObservationOrigin,
 )
-from complyroll.policy import CertificationProfile
+from complyroll.policy import (
+    CertificationClass,
+    CertificationProfile,
+    load_bundled_rule_source_snapshot,
+    select_policy,
+)
 from complyroll.reports.change_gaps import change_gap_observations
 from complyroll.reports.changes import ChangeProjection, StoredChangeSet
 from complyroll.reports.changes_input import Change, ChangeSet
 from complyroll.reports.checks import (
+    CLOCK_OUT_OF_RANGE,
     TRACKING_ID_COLLISION,
     clock_problem,
+    detection_clock_message,
     observation_clock_message,
     published_tracking_id,
     system_record_kind,
@@ -1108,6 +1115,7 @@ def _record_response_gaps(
             )
         already.append(gap)
     _refuse_response_gap_collisions(observations, recorded, evaluations)
+    _refuse_unusable_response_gap_clocks(recorded, cases)
     for gap in recorded:
         # The head type is the record's kind's: a plan lapse opens with its own head, which
         # marks the store schema 8 (ADR 0019, section of 2026-11-27), and a reporting lapse with
@@ -1125,6 +1133,44 @@ def _record_response_gaps(
     return ResponseGapOutcome(
         recorded=tuple(recorded), already_recorded=tuple(already), diagnostics=notes
     )
+
+
+def _refuse_unusable_response_gap_clocks(
+    pending: Sequence[Observation], cases: Sequence[CaseState]
+) -> None:
+    """Refuse a run whose new record no report or audit could compute a deadline for (C-01).
+
+    A response gap is detected at the instant it is observed, and `store verify` computes the
+    `VER-TFR-EVU` deadline from that instant under each class of the pinned rules. A record
+    whose deadline leaves the years `datetime` holds, which only a hand-built library input can
+    reach, is refused before the first append with the audit's own `clock_out_of_range` text,
+    so a run never writes a record its own readers refuse.
+    """
+
+    if not pending:
+        return
+    snapshot = load_bundled_rule_source_snapshot()
+    policies = tuple(
+        select_policy(snapshot, CertificationProfile(certification_class=value))
+        for value in CertificationClass
+    )
+    labels = {case.tracking_id: case.label for case in cases}
+    for group in group_open_observations(pending):
+        clock = group.earliest_observed_at
+        problem = None if clock is None else clock_problem(clock, policies)
+        if clock is None or problem is None:
+            continue
+        label = labels.get(group.tracking_id, group.tracking_id)
+        raise ReportCompileError(
+            (
+                ReportDiagnostic(
+                    level=DiagnosticLevel.ERROR,
+                    code=CLOCK_OUT_OF_RANGE,
+                    message=detection_clock_message(label, clock, problem),
+                    location=group.source_record_id,
+                ),
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)

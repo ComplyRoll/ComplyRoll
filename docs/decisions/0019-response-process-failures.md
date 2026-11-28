@@ -576,5 +576,7 @@ schema 8 is newer than supported schema 6" and "... schema 7"), and their `store
 ## Amendment 2026-11-28: a fourth kind on the response gap stream
 
 ADR 0020's section of 2026-11-28 records a lapsed reporting cycle as a fourth response gap kind,
-on this record's `response-gap/<fingerprint>` stream under a third head type at schema 9, and
-reads it only on a run given a reporting log, outside this record's divergence pass.
+on this record's `response-gap/<fingerprint>` stream under a third head type at schema 9. Every
+report from the store reads and publishes the record and its case, and its stream opens Decision
+11's gate as any response gap stream does; only a run given a reporting log compares it to that
+log, outside this record's divergence pass.

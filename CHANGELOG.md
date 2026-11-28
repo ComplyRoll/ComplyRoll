@@ -11,19 +11,26 @@ All notable project changes will be documented here.
   at `--as-of`, of `VER-TFR-MHR` and of `VER-TFR-MRH`, as a `VDR-CSO-FAV` system observation in
   the store, after the lapsed plans: source type `complyroll.reporting-cycle`, record id
   `reporting-lapse`, resource `logical:reporting/<rule id>`, context key `<rule id>:cycle:<anchor
-  instant>:<due instant>`, so one missed cycle is one case, detected when it fell due. Its six
+  instant>:<due instant>`, so once `cases correlate` runs one missed cycle is one case, detected
+  when it fell due. Its six
   metadata keys record the rule, its force, the anchor and both instants, and the log's digest,
   which is also its one evidence id. The derivation's `reporting_*` notes go to standard error,
-  and the run exits 3 when it records one. Without `--reporting` the run is byte-identical to
-  before. The stream opens with a third head type, `response_gap.reporting_lapsed` v1, and the
-  first one marks the store schema 9 (migration record 9, "reporting lapse heads, ADR 0020"); a
-  build that knows only schema 8 refuses such a store at open. `store verify` holds the record and
+  and the run exits 3 when it records one. Without `--reporting` a recording run prints and
+  records what it did before, byte for byte. The stream opens with a third head type,
+  `response_gap.reporting_lapsed` v1, and the first one marks the store schema 9 (migration
+  record 9, "reporting lapse heads, ADR 0020"); a build that knows only schema 8 refuses such a
+  store at open. `store verify` holds the record and
   its head with the five `responsegap_*` codes and no new one. A report from a store that holds
   such a record, given a log, adds `recorded` and `trackingId` to each reporting window, two
   Markdown columns under one fixed sentence, and the INFO notes `response_gap_unrecorded`,
-  `response_gap_contradicted` and `response_gap_unmatched` for the reporting kind; every other
-  report keeps its bytes, and no existing golden moved. One golden pair is new,
-  `historical-reporting-lapse` (ADR 0020, section of 2026-11-28).
+  `response_gap_contradicted` and `response_gap_unmatched` for the reporting kind (located
+  `reporting-lapse <rule id> <anchor> <due>` for the last two). A recorded lapse is a response gap
+  stream, so, as for every response gap kind, it also turns on the family's notes for the three
+  older kinds in that store, with or without a log (ADR 0019 Decision 11). A report from a store
+  that holds no reporting lapse keeps its bytes, and no existing golden moved; the command's
+  `--help` and usage text name the new option. A library caller's hand-built log whose lapse no
+  report could compute a deadline for is refused as `clock_out_of_range` before the first append.
+  One golden pair is new, `historical-reporting-lapse` (ADR 0020, section of 2026-11-28).
 - `report vdt`, `report avi` and `report historical` take `--reporting FILE`, a declared
   reporting log (`complyroll.reporting` schema version 1), with and without `--db`. For
   `VER-TFR-MHR` and `VER-TFR-MRH` it states when each obligation began (`since`, required) and
@@ -37,7 +44,7 @@ All notable project changes will be documented here.
   open cycle is past due and INFO `reporting_rule_undeclared` a rule the log leaves out; neither
   changes an exit code. The log is read by a bounded reader (1 MiB, 10,000 deliveries per rule,
   unknown keys refused) and a malformed one is refused as `invalid_input`, exit 1, nothing
-  written. No store change: the schema stays 8, and a run given no log is byte-identical to
+  written. The option writes nothing to a store, and a run given no log is byte-identical to
   before. Every lapse is published and an open one is warned about; no report records one
   (ADR 0020).
 - Every report, stateless and from a store, adds one WARNING `recurrence_after_remediation` for a

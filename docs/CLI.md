@@ -541,18 +541,22 @@ records a lapse as a case; `cases response-gaps --reporting FILE` does, in a sto
 A report from a store that holds a lapsed reporting cycle, given `--reporting`, is
 reporting-gap aware: each window of the block gains `recorded` and `trackingId`, and the Lapsed
 reporting cycles table gains Recorded and Tracking ID columns under one fixed sentence. A store
-that never recorded one, and every stateless run, keeps the bytes above. Three INFO notes name
+that never recorded one, and every stateless run, keeps the reporting block above. Three INFO notes
+name
 where the store and the run disagree, after the reporting notes and before the other response gap
 notes:
 
 | Code | When | Location |
 |---|---|---|
 | `response_gap_unrecorded` | The run derives a lapsed window no record carries | `<log name> <rule id>` |
-| `response_gap_contradicted` | A recorded lapse the run derives no window for, while the log given to this run declares a delivery of that rule inside the record's own cycle; the note names the earliest and gives no advice, since the store holds no record of the log | `reporting-lapse <rule id> <due instant>` |
-| `response_gap_unmatched` | A recorded lapse the run derives no window for, with no such delivery, so the log, class or calendar zone may differ from the run that recorded it | `reporting-lapse <rule id> <due instant>` |
+| `response_gap_contradicted` | A recorded lapse the run derives no window for, while the log given to this run declares a delivery of that rule inside the record's own cycle; the note names the earliest and gives no advice, since the store holds no record of the log | `reporting-lapse <rule id> <anchor instant> <due instant>` |
+| `response_gap_unmatched` | A recorded lapse the run derives no window for, with no such delivery, so the log, class or calendar zone may differ from the run that recorded it | `reporting-lapse <rule id> <anchor instant> <due instant>` |
 
 A recorded lapse whose due instant is at or after the run's `--as-of` is not read and writes no
-note. A report given no log has no block and reads a recorded lapse as a record and a case only.
+note. A report given no log has no block and reads a recorded lapse as a record and a case, with
+no reporting note. A recorded lapse is a response gap stream, so in a store whose only response gap
+it is, every report, given a log or not, also writes the other response gap notes above for any
+older kind the run derives and no record carries (ADR 0020, section of 2026-11-28, Decision 14).
 
 ## The cases subcommands
 
@@ -704,11 +708,14 @@ new plan read on its own terms, and may itself be overdue and unmet; closing as 
 reporting cycle is recorded only with `--reporting FILE`: the run derives both reporting clocks
 from that log through the report's own derivation, under `--class` and `--calendar-tz`, and
 records every window it lists, a cycle a late delivery resumed and the open lapsed one alike, of
-either rule. One case is one cycle. A cycle that falls due exactly at `--as-of` has not lapsed. A
-late delivery added to the log afterwards keeps the same record; a changed `since`, class or
-calendar zone, or a moved anchoring delivery, can record the same miss again under its new cycle,
-and the old record then reads `unmatched` or `contradicted`. The derivation's `reporting_*` notes
-go to standard error first, as a report prints them. A second `--reporting` is `invalid_option`
+either rule, each as a system observation; once `cases correlate` runs, one case is one cycle.
+A record no report could compute a deadline for, which only a library caller's hand-built log
+reaches, is refused as `clock_out_of_range` before the first append. A cycle that falls due
+exactly at `--as-of` has not lapsed. A late delivery added to the log afterwards keeps the same
+record; a changed `since`, class or calendar zone, or a moved anchoring delivery, can record the
+same miss again under its new cycle, and the old record then reads `unmatched` or
+`contradicted`. The derivation's `reporting_*` notes go to standard error first, as a report
+prints them. A second `--reporting` is `invalid_option`
 and a log the reader refuses is `invalid_input`, both before the store is opened. It prints one
 line per record, first those it recorded and then those already recorded, and a count. Each
 record line is the record's id and its title less the rule. The record lines below are output
@@ -733,11 +740,12 @@ recorded 2 response gap(s), skipped 0 already-recorded response gap(s)
 ```
 
 It exits 3 when it recorded one and 0 otherwise, so a rerun appends nothing. A store with nothing
-to record exits 0 and marks no schema. The first record marks the store schema 7, which an earlier
-build refuses to open, the first lapsed planned response marks it schema 8, which a build that
-knows only schema 7 refuses to open, and the first lapsed reporting cycle marks it schema 9, which
-a build that knows only schema 8 refuses to open; a store that records only earlier kinds stays at
-its version.
+to record exits 0 and marks no schema. Each head needs a least schema: `response_gap.recorded` 7,
+`response_gap.plan_lapsed` 8 and `response_gap.reporting_lapsed` 9. A run marks the store the
+highest schema its new heads need, writing every lower migration record it lacks, so a first run
+that records only a reporting lapse takes a store from 1 straight to 9. A build that knows only a
+lower schema refuses the store at open, and a store that records only earlier kinds stays at its
+version.
 A recorded gap reaches a report from the store at once, but it is not a case
 until `cases correlate` runs. These stop the run with exit 1 and append nothing:
 

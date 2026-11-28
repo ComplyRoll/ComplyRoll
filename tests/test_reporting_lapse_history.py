@@ -10,28 +10,40 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import unittest
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from test_cli import PLANNED_ARTIFACT
-from test_coverage_streams import metadata
+from test_cli import PLANNED_ARTIFACT, run, run_on_one_stream
+from test_coverage_streams import metadata, pending
 from test_evaluation_order import orphan_created
 from test_plan_lapse_history import AS_OF_TEXT, INGEST_TEXT, PLAN_LINE, PLANNED_CASE
 from test_plan_lapse_history import StoreCase as PlanStoreCase
-from test_reporting import MHR, MRH, log_of, walk
+from test_reporting import MHR, MRH, log_of, policy, walk
 from test_reports import GOLDEN
 
 from complyroll.correlation import group_open_observations
-from complyroll.events import EventRepository, case_stream_id
+from complyroll.events import (
+    EventRepository,
+    case_stream_id,
+    response_gap_head_payload,
+    response_gap_head_type,
+    response_gap_stream_id_of,
+)
+from complyroll.history import audit_history
 from complyroll.history import writers as history_writers
 from complyroll.policy import CertificationClass, CertificationProfile
+from complyroll.reports import ReportCompileError, load_reporting_log
 from complyroll.reports import records as records_module
+from complyroll.reports.reporting import derive_reporting
+from complyroll.reports.reporting_input import ReportingLog, ReportingRule
 from complyroll.reports.response_gaps import reporting_lapse_observations
 from complyroll.schemas import ReportSchema, validate_bundled_report_bytes
-from complyroll.store import SQLiteEventStore
+from complyroll.store import EventStoreError, SQLiteEventStore
 
 # *--- Fixtures ---*
 
@@ -85,6 +97,28 @@ class StoreCase(PlanStoreCase):
 
     def store_bytes(self) -> bytes:
         return self.database.read_bytes()
+
+    def store_state(self) -> tuple[int, int, list[int]]:
+        """Return the event count, the schema marker and the migration versions."""
+        with closing(sqlite3.connect(self.database)) as connection:
+            events = int(connection.execute("SELECT COUNT(*) FROM events").fetchone()[0])
+            marker = int(connection.execute("PRAGMA user_version").fetchone()[0])
+            migrations = [
+                int(row[0])
+                for row in connection.execute(
+                    "SELECT version FROM complyroll_schema_migrations ORDER BY version"
+                )
+            ]
+        return events, marker, migrations
+
+    def response_gap_events(self) -> list[tuple[str, int, str, str, str]]:
+        """Return every response gap event as stored: stream, version, type, instant, payload."""
+        with closing(sqlite3.connect(self.database)) as connection:
+            rows = connection.execute(
+                "SELECT stream_id, stream_version, event_type, occurred_at, payload_json "
+                "FROM events WHERE stream_id LIKE 'response-gap/%' ORDER BY sequence"
+            ).fetchall()
+        return [(str(a), int(b), str(c), str(d), str(e)) for a, b, c, d, e in rows]
 
 
 # *--- Command ---*
@@ -172,19 +206,135 @@ class ReportingLapseCommandTests(StoreCase):
         self.assertEqual(code, 3, msg=err)
         self.assertEqual(out.splitlines()[-1], COUNT.format(2, 0))
 
-    def test_a_second_log_is_refused_before_the_store_is_touched(self) -> None:
+    def test_a_second_log_is_refused_before_the_store_is_opened(self) -> None:
         self.plan()
         before = self.store_bytes()
         path = str(self.write_log())
+        refusal = "error: invalid_option: cases response-gaps takes one --reporting file, not 2\n"
         code, out, err = self.response_gaps(
             "--class", "C", "--as-of", AS_OF_TEXT, "--reporting", path, "--reporting", path
         )
-        self.assertEqual((code, out), (1, ""))
-        self.assertEqual(
-            err,
-            "error: invalid_option: cases response-gaps takes one --reporting file, not 2\n",
-        )
+        self.assertEqual((code, out, err), (1, "", refusal))
         self.assertEqual(self.store_bytes(), before)
+        # A store that does not exist is never reached: the option refusal comes first, so the
+        # run neither says `store_missing` nor creates the file.
+        absent = self.workspace / "absent.db"
+        code, out, err = run(
+            [
+                "cases",
+                "response-gaps",
+                "--db",
+                str(absent),
+                "--class",
+                "C",
+                "--as-of",
+                AS_OF_TEXT,
+                "--reporting",
+                path,
+                "--reporting",
+                path,
+            ]
+        )
+        self.assertEqual((code, out, err), (1, "", refusal))
+        self.assertFalse(absent.exists())
+
+    def test_the_notes_print_before_the_record_lines_and_the_count_last(self) -> None:
+        self.plan()
+        code, written = run_on_one_stream(
+            [
+                "cases",
+                "response-gaps",
+                "--db",
+                str(self.database),
+                "--class",
+                "C",
+                "--as-of",
+                AS_OF_TEXT,
+                "--reporting",
+                str(self.write_log()),
+            ]
+        )
+        self.assertEqual(code, 3, msg=written)
+        lines = written.splitlines()
+        self.assertEqual(
+            [line.split(":", 2)[1].strip() for line in lines[:2]],
+            ["reporting_cycle_lapsed", "reporting_cycle_lapsed"],
+        )
+        self.assertTrue(all(": recorded " in line for line in lines[2:5]), msg=written)
+        self.assertEqual(lines[5:], [COUNT.format(3, 0)])
+
+    def test_a_failure_after_two_appends_rolls_back_every_stream_and_the_schema(self) -> None:
+        self.plan()
+        before = (self.store_bytes(), self.store_state())
+        real = EventRepository.append_batch
+        streams: list[str] = []
+
+        def third_fails(repository: Any, stream_id: str, *args: Any, **kwargs: Any) -> Any:
+            streams.append(stream_id)
+            if len(streams) == 3:
+                raise EventStoreError("synthetic failure of the third append")
+            return real(repository, stream_id, *args, **kwargs)
+
+        with mock.patch.object(
+            EventRepository, "append_batch", autospec=True, side_effect=third_fails
+        ):
+            code, out, err = self.with_log()
+        # The plan lapse and the VER-TFR-MHR lapse were appended before the MRH one failed.
+        self.assertEqual(len(streams), 3)
+        self.assertEqual((code, out), (1, ""), msg=err)
+        self.assertIn("synthetic failure of the third append", err)
+        self.assertEqual((self.store_bytes(), self.store_state()), before)
+
+    def test_a_record_no_reader_could_time_is_refused_before_the_first_append(self) -> None:
+        # Only a hand-built log reaches this: the file reader bounds every instant to year 9000.
+        self.succeeds(
+            ["ingest", PLANNED_ARTIFACT, "--db", str(self.database), "--as-of", INGEST_TEXT]
+        )
+        late = ReportingLog(
+            name="year-9999",
+            sha256="0" * 64,
+            size_bytes=1,
+            rules=(ReportingRule(MHR, datetime(9999, 11, 30, tzinfo=UTC)),),
+        )
+        as_of = datetime(9999, 12, 31, tzinfo=UTC)
+        before = (self.store_bytes(), self.store_state())
+        with SQLiteEventStore(self.database) as store:
+            with self.assertRaises(ReportCompileError) as caught:
+                history_writers.record_response_gaps(
+                    EventRepository(store),
+                    profile=CertificationProfile(CertificationClass.C),
+                    as_of=as_of,
+                    metadata=metadata(),
+                    reporting=late,
+                )
+        (refusal,) = caught.exception.diagnostics
+        self.assertEqual(
+            (refusal.code, refusal.location), ("clock_out_of_range", "reporting-lapse")
+        )
+        self.assertEqual((self.store_bytes(), self.store_state()), before)
+        # The refusal is the audit's own text for the same record, written past the writer.
+        (record,) = reporting_lapse_observations(
+            derive_reporting(late, policy(), as_of), ingested_at=as_of
+        )
+        with SQLiteEventStore(self.workspace / "past-the-writer.db") as store:
+            repository = EventRepository(store)
+            repository.append_batch(
+                response_gap_stream_id_of(record),
+                (
+                    pending(response_gap_head_type(record), response_gap_head_payload(record)),
+                    pending("observation.recorded", record.to_canonical_dict()),
+                ),
+                expected_version=0,
+            )
+            faults = [
+                fault for fault in audit_history(repository) if fault.code == "clock_out_of_range"
+            ]
+        self.assertEqual([fault.message for fault in faults], [refusal.message])
+        self.assertIn(
+            "has detection time 9999-12-30T00:00:00+00:00 in history, which leaves no room for "
+            "its VER-TFR-EVU deadline",
+            refusal.message,
+        )
 
     def test_a_malformed_or_missing_log_is_refused_as_input_and_writes_nothing(self) -> None:
         self.plan()
@@ -226,6 +376,12 @@ class ReportingLapseCommandTests(StoreCase):
         self.assertEqual(self.store_bytes(), before)
 
     def test_the_writer_records_what_the_command_records(self) -> None:
+        log = self.write_log()
+        self.plan()
+        self.assertEqual(self.with_log(log=log)[0], 3)
+        command = self.response_gap_events()
+        # The same recipe in a second store, through the library writer and the same file.
+        self.database = self.workspace / "library.db"
         self.plan()
         with SQLiteEventStore(self.database) as store:
             outcome = history_writers.record_response_gaps(
@@ -233,7 +389,7 @@ class ReportingLapseCommandTests(StoreCase):
                 profile=CertificationProfile(CertificationClass.C),
                 as_of=AS_OF,
                 metadata=metadata(),
-                reporting=LOG,
+                reporting=load_reporting_log(log),
             )
         self.assertEqual(
             [item.observation_id for item in outcome.recorded[1:]],
@@ -243,6 +399,8 @@ class ReportingLapseCommandTests(StoreCase):
             [item.code for item in outcome.diagnostics],
             ["reporting_cycle_lapsed", "reporting_cycle_lapsed"],
         )
+        self.assertEqual(len(command), 6)
+        self.assertEqual(self.response_gap_events(), command)
 
 
 # *--- Refusals Over The New Kind ---*

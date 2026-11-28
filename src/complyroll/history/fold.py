@@ -1626,8 +1626,9 @@ class _ResponseGapStreamView:
 def _read_response_gap_streams(repository: EventRepository) -> tuple[_ResponseGapStreamView, ...]:
     """Read every response gap stream back, in the order the streams were opened (ADR 0019).
 
-    A response gap stream is one `response_gap.recorded` head and the one record it names,
-    written whole and once, so the reader refuses what the audit names, with the audit's
+    A response gap stream is one head, `response_gap.recorded`, `response_gap.plan_lapsed` or
+    `response_gap.reporting_lapsed`, and the one record it names, written whole and once, so the
+    reader refuses what the audit names, with the audit's
     message, as `_read_change_gap_streams` does: an event no response gap stream carries, read
     by its stream kind before its type, a contract-invalid event, a record its stream does not
     name, a missing half, a second head or record, a record ahead of its head, and a head and a

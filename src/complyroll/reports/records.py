@@ -2166,13 +2166,15 @@ def _reporting_gap_divergences(
         if due_at >= reporting.as_of:
             continue
         rule_id = item.metadata_value("reporting.rule")
+        anchor_text = item.metadata_value("reporting.anchorAt")
         due_text = item.metadata_value("reporting.dueAt")
         described = (
             f"{gap_labels[item.observation_id]} carries the recorded response gap of the "
-            f"{rule_id} reporting cycle from {item.metadata_value('reporting.anchorAt')} that "
-            f"fell due {due_text}"
+            f"{rule_id} reporting cycle from {anchor_text} that fell due {due_text}"
         )
-        location = f"{item.source_record_id} {rule_id} {due_text}"
+        # Rule, anchor and due instant, as the record's id is: two anchors of one rule can fall
+        # due at one instant (month-end clamping), so the due instant alone is not enough.
+        location = f"{item.source_record_id} {rule_id} {anchor_text} {due_text}"
         delivery = _reporting_disproof(item, reporting)
         if delivery is None:
             notes.append(
@@ -2223,13 +2225,23 @@ def _reporting_disproof(record: Observation, reporting: ReportingResult) -> Deli
     return min(inside, key=lambda item: item.delivered_at, default=None)
 
 
-def _reporting_lapse_order(record: Observation) -> tuple[str, datetime, str]:
-    """Order recorded reporting lapses as their windows are ordered: by rule, then due instant."""
+def _reporting_lapse_order(record: Observation) -> tuple[str, datetime, datetime, str]:
+    """Order recorded reporting lapses as their windows are ordered: by rule, then due instant.
+
+    Two anchors of one rule can fall due at one instant (month-end clamping), so the anchor
+    breaks that tie before the id, and the order never rests on a hash.
+    """
 
     due_at = record.observed_at
     if due_at is None:  # pragma: no cover - a reporting lapse is observed at its due instant
         raise AssertionError("a reporting lapse is observed at its due instant")
-    return record.metadata_value("reporting.rule"), due_at.astimezone(UTC), record.observation_id
+    anchor_at = datetime.fromisoformat(record.metadata_value("reporting.anchorAt"))
+    return (
+        record.metadata_value("reporting.rule"),
+        due_at.astimezone(UTC),
+        anchor_at,
+        record.observation_id,
+    )
 
 
 # *--- Response Gaps ---*

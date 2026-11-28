@@ -700,8 +700,9 @@ type, `response_gap.plan_lapsed` v1, so `response_gap.recorded` keeps its bytes.
 | `estimatedAt` | The planned time, as the record's `plan.estimatedAt` writes it |
 | `targetRating` | The target as an integer from 1 to 5, as `case.evaluated` holds a rating |
 
-A store that holds a `response_gap.plan_lapsed` head is schema version 8, and one that records only
-the two earlier kinds stays at 7.
+A `response_gap.plan_lapsed` head needs schema version 8 at least: a store that holds one is
+marked 8, or 9 once it also holds a reporting lapse head (below), and one that records only the
+two earlier kinds stays at 7.
 
 A lapsed reporting cycle is a window of the reporting block below: a cycle of `VER-TFR-MHR` or
 `VER-TFR-MRH` that fell due with no delivery declared by then, whether a late delivery resumed it
@@ -736,8 +737,9 @@ type, `response_gap.reporting_lapsed` v1.
 | `anchorAt` | The anchor instant, as the record's `reporting.anchorAt` writes it |
 | `logSha256` | The digest of the log that recorded it, sixty-four lowercase hex digits |
 
-A store that holds a `response_gap.reporting_lapsed` head is schema version 9, and one that
-records only the three earlier kinds stays at its version.
+A `response_gap.reporting_lapsed` head needs schema version 9: the append that writes the first one
+marks the store 9 from whatever version it was at, writing every lower migration record it
+lacks, and a store that records only the three earlier kinds stays at its version.
 
 ## Reporting log and reporting clocks
 
@@ -794,7 +796,8 @@ Each cycle anchors on the actual delivery that closed the one before, never on t
 (ADR 0007 Decision 6), so a long lapse is one window. A delivery exactly at its cycle's due instant
 is on time, and one exactly at as-of counts. A lapsed reporting cycle is a response process failure
 (`VDR-CSO-FAV`); every report warns about an open one with `reporting_cycle_lapsed`, and `cases
-response-gaps --reporting FILE` records each lapsed window as a case (above).
+response-gaps --reporting FILE` records each lapsed window as a system observation (above), whose
+case the next `cases correlate` opens.
 
 A report from a store that holds a lapsed reporting cycle, given a log, is reporting-gap aware:
 each window also carries `recorded` and `trackingId`, `true` and the tracking id of the record

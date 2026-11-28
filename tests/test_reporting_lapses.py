@@ -12,6 +12,7 @@ from __future__ import annotations
 import unittest
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
+from typing import Any
 
 from test_reporting import MHR, MRH, log_of, rule, walk
 from test_reports import options
@@ -116,6 +117,7 @@ class ReportingLapseRecordTests(unittest.TestCase):
         self.assertEqual((first.source_artifact_digest, first.source_artifact_name), ("", ""))
         self.assertEqual(first.evidence_ids, (f"sha256:{LOG.sha256}",))
         self.assertEqual(first.ingested_at, INGESTED)
+        self.assertEqual((first.observed_at, second.observed_at), (FIRST_DUE, SECOND_DUE))
         self.assertEqual(first.description, REPORTING_LAPSE_DESCRIPTION)
         self.assertEqual(
             first.title,
@@ -212,6 +214,24 @@ class ReportingLapseIdentityTests(unittest.TestCase):
         self.assertNotEqual(left.anchor_at, right.anchor_at)
         self.assertNotEqual(self.first(declared), self.first(delivered))
 
+    def test_fractional_seconds_reach_the_key_the_metadata_and_the_title(self) -> None:
+        since = datetime(2026, 1, 1, 10, 0, 0, 250000, tzinfo=UTC)
+        (record,) = reporting_lapse_observations(
+            walk(log_of(rule(MHR, since)), AS_OF), ingested_at=INGESTED
+        )
+        anchor, due = "2026-01-01T10:00:00.250000Z", "2026-02-01T10:00:00.250000Z"
+        self.assertEqual(record.context_key, f"{MHR}:cycle:{anchor}:{due}")
+        self.assertEqual(
+            (record.metadata_value("reporting.anchorAt"), record.metadata_value("reporting.dueAt")),
+            (anchor, due),
+        )
+        self.assertIn(f"from {anchor} fell due {due}", record.title)
+        # A whole second earlier is another cycle and another record.
+        (whole,) = reporting_lapse_observations(
+            walk(log_of(rule(MHR, since.replace(microsecond=0))), AS_OF), ingested_at=INGESTED
+        )
+        self.assertNotEqual(whole.observation_id, record.observation_id)
+
     def test_two_offsets_of_one_instant_are_one_record(self) -> None:
         window = windows(result())[0]
         plus_five = timezone(timedelta(hours=5))
@@ -259,10 +279,11 @@ class ReportingLapseRefusalTests(unittest.TestCase):
 
     def test_the_builders_refuse_what_is_not_their_input(self) -> None:
         window = windows(result())[0]
+        stranger: Any = object()
         with self.assertRaisesRegex(TypeError, "ReportingWindow"):
-            reporting_lapse_observation(object(), log=LOG, ingested_at=INGESTED)  # type: ignore[arg-type]
+            reporting_lapse_observation(stranger, log=LOG, ingested_at=INGESTED)
         with self.assertRaisesRegex(TypeError, "ReportingLog"):
-            reporting_lapse_observation(window, log=object(), ingested_at=INGESTED)  # type: ignore[arg-type]
+            reporting_lapse_observation(window, log=stranger, ingested_at=INGESTED)
         with self.assertRaisesRegex(TypeError, "ReportingResult"):
             reporting_lapse_observations(object(), ingested_at=INGESTED)  # type: ignore[arg-type]
 

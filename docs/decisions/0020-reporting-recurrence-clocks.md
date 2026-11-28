@@ -307,9 +307,10 @@ force, the class or the log's digest. So a cycle recorded while open and later d
 the same record, and the first recorded payload stands. A sits in the key because two anchors of
 one rule can share a due instant across runs (month-end clamping, a daylight saving fold), and an
 id of rule and D alone would hand an old record to a different cycle after an edited log. Each
-missed cycle is its own case with its own `VER-TFR-EVU` clock: up to 12 a year for the monthly
-rule and 26 for the 14-day Class C rule. One case per rule was rejected: a later lapse would join
-a case already disposed and be published under the earlier disposition, with no note.
+missed cycle is its own case with its own `VER-TFR-EVU` clock, so a provider late on every cycle
+gets one case a month for the monthly rule and one every 14 days or so for the Class C rule, each
+cycle anchoring on the late delivery before it. One case per rule was rejected: a later lapse
+would join a case already disposed and be published under the earlier disposition, with no note.
 
 ### Decision 9: both rules record, with the force recorded (plan D3, ruling R2 2a)
 
@@ -320,8 +321,9 @@ window with `coverage.force`.
 ### Decision 10: recorded in a store only, by one command (plan D4, ruling R3 3a)
 
 `cases response-gaps --db STORE --as-of T --class B|C [--calendar-tz NAME] [--reporting FILE]`.
-Without `--reporting` the command derives the three earlier kinds and prints and records what it
-did before, byte for byte. With it, the command derives both reporting clocks from the log through
+Without `--reporting` a recording run derives the three earlier kinds and prints and records what
+it did before, byte for byte; the command's `--help` and usage text do change, since they name the
+new option. With it, the command derives both reporting clocks from the log through
 the report's own derivation (`derive_report_reporting`), with the same `reporting_rule_unavailable`
 refusal, and records one stream per lapsed window the store lacks, after the lapsed plans: a
 window a late delivery resumed and the open lapsed cycle alike. The derivation's `reporting_*`
@@ -329,7 +331,12 @@ notes go to standard error first, as `cases coverage` prints its own. A second `
 refused as `invalid_option` ("cases response-gaps takes one --reporting file, not 2") and a log the
 reader refuses as `invalid_input`, both before the store is opened. The run's two refusals before
 the first append, `tracking_id_collision` and `disposition_without_evaluation` (ADR 0019 Decision
-18), cover the new kind unchanged, and tests hold both. No report flag records a reporting lapse.
+18), cover the new kind unchanged, and tests hold both. A third refusal before the first append
+was added on audit finding C-01: a new record whose `VER-TFR-EVU` deadline from D leaves the
+years `datetime` holds is refused as `clock_out_of_range`, with the text `store verify` would
+name the same record by, so a run never writes a record its own readers refuse. Only a reporting
+log built by hand reaches it, since the file reader bounds every instant to year 9000. No report
+flag records a reporting lapse.
 A stateless opt-in could be added later without moving a byte of this one.
 
 ### Decision 11: detection time and clocks (plan D5)
@@ -364,7 +371,14 @@ instant, anchor or digest. Each field its builder fixes is held too: the title i
 from the rule, `anchorAt` and `dueAt`; the resource is `logical:reporting/<rule>`; the context key
 is its formula; `observed_at` is `reporting.dueAt`; the evidence ids are exactly
 `sha256:<reporting.logSha256>`; `reporting.anchor` is one of its two values; and
-`reporting.logSha256` is 64 lowercase hex in the metadata as on the head.
+`reporting.logSha256` is 64 lowercase hex in the metadata as on the head. The forces a rule may
+carry are those of the supported classes whose rules select it; a stored record of a rule that no
+class selects is an identity breach that says so, never an uncaught error (audit finding C-02).
+The audit does not recompute D from A: the class and calendar zone that set it are not recorded,
+so a record whose D is internally consistent but no cadence could produce, such as one a
+microsecond after its anchor, passes `store verify`, as a coverage gap's window does (ADR 0015,
+"Left for later"). Checking it needs either two more metadata keys or a timeframe written in code,
+which `AGENTS.md` forbids; it is named in the limits below (audit finding D-03).
 `responsegap_schema_unmarked` gains a third text: a `response_gap.reporting_lapsed` head in a store
 below schema 9 names 9, checked before the plan and schema 7 texts. The incomplete, overfull, head
 order and write-once texts now name all three head types for every response gap stream; the codes
@@ -380,7 +394,17 @@ Lapsed reporting cycles table gains Recorded and Tracking ID columns under one f
 recorded cycle is a VDR-CSO-FAV system record of this run and names its tracking ID here even when
 this report does not select the record, such as one detected after the report period." Every other
 run, the stateless path included, writes the block as before. A report from a store given no log
-has no block, and a recorded lapse reports as a record and a case with no note.
+has no block, and a recorded lapse reports as a record and a case with no reporting note.
+
+A recorded lapse is a response gap stream, so it also opens the family gate of ADR 0019 Decisions
+11 and 21, with or without a log: a store whose only response gap is a reporting lapse now writes
+the family's `response_gap_unrecorded` for a recurrence, lapsed attestation or lapsed plan the run
+derives and no record carries, which it did not write before that store's first `cases
+response-gaps` record. The note is true and names the command that clears it; this follows the
+family's own gate ("once the store holds a response gap of any kind") and is kept pending Kyle's
+ruling at the commit stop (audit finding E-01). So a report from such a store is not byte for byte
+the report from the same store before the lapse was recorded: it carries the new record and case,
+and can carry those family notes.
 
 The departure: ADR 0019 Decisions 11 and 21 gate the family's notes on the store holding a response
 gap stream of any kind. This kind is gated on its own head type, as ADR 0015's amendment of
@@ -410,11 +434,14 @@ On a reporting-gap-aware run, with the family's codes and no new one:
 - `response_gap_unmatched`: a recorded lapse the run derives no window for, with no such delivery,
   so the log, class or calendar zone of this run may differ from the run that recorded it.
 
-The last two are located `reporting-lapse <rule id> <D>`, so two lapses of one rule never share a
-location. A recorded lapse whose D is at or after the run's as-of is not read at all, since no run
-at that as-of could derive it. The new notes print after the `reporting_*` notes and before the
-family's `response_gap_*` notes: unrecorded windows first, by rule and due instant, then underived
-records the same way. One case holds one cycle, so no note is read against another.
+The last two are located `reporting-lapse <rule id> <A> <D>`, the three parts of the record's id,
+so two lapses of one rule never share a location, even when two anchors fall due at one instant
+(audit finding B-01 showed that a location of rule and D alone could). A recorded lapse whose D is
+at or after the run's as-of is not read at all, since no run at that as-of could derive it. The new
+notes print after the `reporting_*` notes and before the family's `response_gap_*` notes:
+unrecorded windows first, by rule and due instant, then underived records by rule, due instant and
+anchor, so two records due at one instant are ordered by their anchors and never by a hash. One
+case holds one cycle, so no note is read against another.
 `response_gap_earlier_detection` cannot arise for this kind.
 
 The kind never joins the family's divergence pass. `reports/records.py` keeps two sets: the record
@@ -447,8 +474,14 @@ cases, and the two `reporting_cycle_lapsed` warnings. It compiles to the same by
   to the log before the first run past its due instant prevents the record.
 - The first recorded payload stands: an edited log does not rewrite a record; the notes say where
   the two disagree.
-- The run's class and calendar zone set every due instant, so a record made under one class is
-  `unmatched` under another.
+- The run's class and calendar zone set every due instant. A record made under one class matches
+  under another only where the two give the same due instant, as the monthly rule does in Classes
+  B and C; where they do not, as for `VER-TFR-MRH`, the record is `unmatched` under the other, or
+  `contradicted` when the log declares a delivery inside its window.
+- The audit holds a record to itself and not to the cadence: a hand-built record with a due
+  instant no class or zone could produce from its anchor passes `store verify` (Decision 13).
+- A store that holds a reporting lapse opens the family's notes for the three older kinds, with or
+  without a log (Decision 14), pending Kyle's ruling.
 - A changed `since`, class or calendar zone, or an anchoring delivery moved or removed, after a
   record was made leaves that record `unmatched` (or `contradicted`, when the moved delivery sits
   inside its window) and can record the same real miss again under its new cycle: two cases, and no

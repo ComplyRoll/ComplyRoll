@@ -176,7 +176,9 @@ Reporting clocks (ADR 0020) are a pure derivation too, and read no observation.
 the two rules from its declared start through its deliveries to as-of, with no I/O. It follows
 the same rule as coverage's walk, without calling it: each cycle anchors on the delivery that
 closed the one before, never on the missed due date. The record compiler derives it once, after
-the change projection, so all three projections and both entry paths publish the same block. Due
+the change projection, so all three projections publish the same block, and both entry paths do
+too unless the store holds a recorded reporting lapse, when the store path adds each window's
+`recorded` and `trackingId` (below). Due
 dates come from `SelectedPolicy.reporting_deadline`, month clocks run in the policy profile's
 calendar zone. The common policy selection reads and validates both rule entries on every run,
 as it did before; only a run given a log requires them and looks up their deadlines. Only an

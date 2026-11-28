@@ -51,6 +51,7 @@ from complyroll.policy import (
     REPORTING_RULE_IDS,
     CertificationClass,
     CertificationProfile,
+    PolicyRuleNotFoundError,
     RuleForce,
     load_bundled_rule_source_snapshot,
     select_policy,
@@ -2677,6 +2678,11 @@ def _reporting_lapse_metadata_problem(
             f"{expected[0]}:{expected[1]}"
         )
     forces = _reporting_rule_forces(rule)
+    if not forces:
+        return (
+            f"its metadata reporting.rule is {rule}, which the pinned rules select in no "
+            "supported class, so no force can be held to it"
+        )
     if raw["reporting.force"] not in forces:
         return (
             f"its metadata reporting.force is {shown(raw['reporting.force'])}, not the force the "
@@ -2753,12 +2759,16 @@ def _reporting_rule_forces(rule_id: str) -> frozenset[str]:
     """
 
     snapshot = load_bundled_rule_source_snapshot()
-    return frozenset(
-        select_policy(snapshot, CertificationProfile(certification_class=value))
-        .rule(rule_id)
-        .force.value
-        for value in CertificationClass
-    )
+    forces: set[str] = set()
+    for value in CertificationClass:
+        policy = select_policy(snapshot, CertificationProfile(certification_class=value))
+        # A class whose rules select no such rule gives it no force; none at all is a fault the
+        # check names, never a traceback (audit finding C-02).
+        try:
+            forces.add(policy.rule(rule_id).force.value)
+        except PolicyRuleNotFoundError:
+            continue
+    return frozenset(forces)
 
 
 @cache

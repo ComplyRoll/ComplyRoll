@@ -9,8 +9,10 @@
 
 from __future__ import annotations
 
+import re
 import unittest
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest import mock
@@ -19,7 +21,7 @@ from test_coverage_streams import StoreCase, pending, rebuilt
 from test_plan_lapse_streams import EIGHTH, plan_record, record_plan
 from test_reporting import MHR, MRH, log_of, rule, walk
 from test_response_gap_streams import SEVENTH, lapse_record, record_gap, recurrence_record
-from test_response_gaps import fail
+from test_response_gaps import CASE_ID, fail
 
 from complyroll.events import (
     RESPONSE_GAP_HEAD_TYPES,
@@ -94,6 +96,21 @@ def with_metadata(record: Observation, **values: str) -> Observation:
     return rebuilt(record, source_metadata=tuple(sorted(replaced.items())))
 
 
+def key_damage(record: Observation) -> tuple[tuple[str, Observation, str], ...]:
+    """Return the record with its force key removed, and with a seventh key added (F-02)."""
+    missing = rebuilt(
+        record,
+        source_metadata=tuple(
+            item for item in record.source_metadata if item[0] != "reporting.force"
+        ),
+    )
+    extra = with_metadata(record, **{"reporting.class": "C"})
+    return (
+        ("missing force", missing, "its metadata has no 'reporting.force'"),
+        ("extra key", extra, "its metadata carries 'reporting.class', which a reporting record"),
+    )
+
+
 def breach(test: unittest.TestCase, record: Observation, why: str) -> None:
     """Hold the record check to an identity breach whose text names `why`."""
     problem = repository_module.response_gap_record_problem(
@@ -156,12 +173,32 @@ class ReportingLapseIdentityConstantTests(unittest.TestCase):
             },
         )
 
-    def test_the_earlier_heads_keep_their_bytes(self) -> None:
+    def test_the_earlier_heads_keep_their_payloads_and_fields(self) -> None:
         self.assertEqual(
-            sorted(response_gap_head_payload(plan_record())),
-            ["caseTrackingId", "contextKey", "estimatedAt", "targetRating"],
+            response_gap_head_payload(plan_record()),
+            {
+                "caseTrackingId": CASE_ID,
+                "contextKey": f"{CASE_ID}:planned:2026-08-12T16:00:00Z:2",
+                "estimatedAt": "2026-08-12T16:00:00Z",
+                "targetRating": 2,
+            },
         )
-        self.assertEqual(len(response_gap_head_payload(recurrence_record())), 9)
+        self.assertEqual(
+            sorted(response_gap_head_payload(recurrence_record())),
+            sorted(
+                (
+                    "kind",
+                    "caseTrackingId",
+                    "contextKey",
+                    "remediatedAt",
+                    "observationId",
+                    "observationDetectedAt",
+                    "firstSeenAt",
+                    "windowClosedAt",
+                    "rule",
+                )
+            ),
+        )
 
     def test_a_head_is_refused_for_a_record_missing_a_key(self) -> None:
         record = reporting_record()
@@ -452,6 +489,23 @@ class ReportingLapseAppendTests(StoreCase):
             with self.subTest(label):
                 breach(self, edited, why)
 
+    def test_a_missing_or_extra_metadata_key_is_refused_in_a_whole_batch(self) -> None:
+        record = reporting_record()
+        head = dict(response_gap_head_payload(record))
+        for label, edited, why in key_damage(record):
+            with self.subTest(label):
+                with self.assertRaisesRegex(EventContractError, re.escape(why)):
+                    self.repository.append_batch(
+                        response_gap_stream_id_of(edited),
+                        (
+                            pending(RESPONSE_GAP_REPORTING_LAPSED, head),
+                            pending("observation.recorded", edited.to_canonical_dict()),
+                        ),
+                        expected_version=0,
+                    )
+        self.assertEqual(self.store.latest_sequence, 0)
+        self.assertEqual(self.store.schema_version, 1)
+
     def test_a_record_ingested_just_after_its_due_instant_is_whole(self) -> None:
         record = rebuilt(reporting_record(), ingested_at=DUE + timedelta(microseconds=1))
         self.assertIsNone(
@@ -474,6 +528,41 @@ class ReportingLapseAppendTests(StoreCase):
     def test_only_a_response_gap_record_names_a_stream(self) -> None:
         with self.assertRaisesRegex(ValueError, "or 'complyroll.reporting-cycle' names a response"):
             response_gap_stream_id_of(fail("lab-01", AS_OF))
+
+
+# *--- Policy ---*
+
+
+class ReportingLapsePolicyTests(StoreCase):
+    """A rule the pinned rules select in no class is a named fault, never a traceback (C-02)."""
+
+    def test_a_stored_lapse_of_a_rule_no_class_selects_is_an_identity_breach(self) -> None:
+        record_reporting(self.repository, reporting_record())
+        real = repository_module.select_policy
+
+        def without_mhr(snapshot: Any, profile: Any) -> Any:
+            policy = real(snapshot, profile)
+            return replace(policy, rules=tuple(r for r in policy.rules if r.rule_id != MHR))
+
+        repository_module._reporting_rule_forces.cache_clear()
+        self.addCleanup(repository_module._reporting_rule_forces.cache_clear)
+        with mock.patch.object(repository_module, "select_policy", side_effect=without_mhr):
+            self.assertEqual(repository_module._reporting_rule_forces(MHR), frozenset())
+            self.assertEqual(repository_module._reporting_rule_forces(MRH), frozenset({"SHOULD"}))
+            faults = [
+                fault
+                for fault in audit_history(self.repository)
+                if fault.code == "responsegap_identity_breach"
+            ]
+            (fault,) = faults
+            why = (
+                "its metadata reporting.rule is VER-TFR-MHR, which the pinned rules select in "
+                "no supported class, so no force can be held to it"
+            )
+            self.assertIn(why, fault.message)
+            with self.assertRaises(HistoryError) as caught:
+                rehydrate_observations(self.repository)
+            self.assertIn(why, str(caught.exception))
 
 
 # *--- Schema ---*
@@ -605,6 +694,27 @@ class ReportingLapseAuditTests(StoreCase):
                     [item.observation_id for item in rehydrate_observations(self.repository)],
                     [reporting_record().observation_id],
                 )
+
+    def test_a_missing_or_extra_metadata_key_is_an_identity_breach_in_history(self) -> None:
+        record = reporting_record()
+        head = dict(response_gap_head_payload(record))
+        for label, edited, why in key_damage(record):
+            with self.subTest(label):
+                self.setUp()
+                self.stage_reporting(
+                    [
+                        (RESPONSE_GAP_REPORTING_LAPSED, head),
+                        ("observation.recorded", edited.to_canonical_dict()),
+                    ],
+                    stream_id=response_gap_stream_id_of(edited),
+                )
+                self.refused("responsegap_identity_breach")
+                (fault,) = [
+                    item
+                    for item in audit_history(self.repository)
+                    if item.code == "responsegap_identity_breach"
+                ]
+                self.assertIn(why, fault.message)
 
     def test_the_reporting_fault_is_named_first_beside_an_unmarked_plan(self) -> None:
         self.stage(

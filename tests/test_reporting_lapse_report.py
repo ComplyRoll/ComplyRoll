@@ -11,26 +11,46 @@ from __future__ import annotations
 
 import json
 import unittest
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
 from test_cli import PLANNED_ARTIFACT, run
+from test_coverage_streams import StoreCase
+from test_plan_lapse_streams import plan_record
 from test_reporting import MHR, MRH, log_of, rule, walk
 from test_reporting_lapse_history import LOG_DOCUMENT
 from test_reporting_lapse_history import StoreCase as HistoryCase
+from test_reporting_lapse_streams import reporting_record as stream_record
 from test_reports import options
 
-from complyroll.models import ObservationDisposition
-from complyroll.reports import DetectionAttestation, compile_record_set
+from complyroll.events import (
+    RESPONSE_GAP_REPORTING_LAPSED,
+    response_gap_head_payload,
+    response_gap_head_type,
+    response_gap_stream_id_of,
+)
+from complyroll.models import Observation, ObservationDisposition
+from complyroll.reports import (
+    DetectionAttestation,
+    ReportingLog,
+    compile_record_set,
+    load_reporting_log,
+)
+from complyroll.reports.replay import compile_record_set_from_history
 from complyroll.reports.response_gaps import reporting_lapse_observations
 from complyroll.schemas import ReportSchema, validate_bundled_report_bytes
 
 # *--- Fixtures ---*
 
 RECORD_AS_OF = "2026-09-15T12:00:00Z"
+PERIOD = ("2026-08-01T00:00:00Z", "2026-09-30T23:59:59Z")
 MHR_ONLY: dict[str, Any] = {**LOG_DOCUMENT, "rules": LOG_DOCUMENT["rules"][:1]}
 MHR_KEY = f"{MHR}:cycle:2026-08-01T00:00:00Z:2026-09-01T00:00:00Z"
+#: Where a note about each recorded lapse is located: record id, rule, anchor, due (B-01).
+MHR_LOCATION = f"reporting-lapse {MHR} 2026-08-01T00:00:00Z 2026-09-01T00:00:00Z"
+MRH_LOCATION = f"reporting-lapse {MRH} 2026-08-10T00:00:00Z 2026-08-24T00:00:00Z"
 RECORDED_SENTENCE = (
     "A recorded cycle is a VDR-CSO-FAV system record of this run and names its tracking ID here"
 )
@@ -79,13 +99,16 @@ class ReportCase(HistoryCase):
         *,
         as_of: str = RECORD_AS_OF,
         certification_class: str = "C",
+        kind: str = "historical",
     ) -> tuple[dict[str, Any], str]:
         """Report the store as JSON and Markdown; `log` None runs with no reporting log."""
         json_path = self.workspace / "report.json"
         markdown_path = self.workspace / "report.md"
+        period = [] if kind == "historical" else ["--from", PERIOD[0], "--to", PERIOD[1]]
         argv = [
             "report",
-            "historical",
+            kind,
+            *period,
             "--db",
             str(self.database),
             "--class",
@@ -166,6 +189,9 @@ class ReportingAwarenessTests(ReportCase):
         self.plan()
         self.assertEqual(self.response_gaps()[0], 3)
         document, markdown = self.document()
+        log = load_reporting_log(self.workspace / "reported.json")
+        stateless = walk(log, datetime(2026, 9, 15, 12, 0, tzinfo=UTC)).to_dict()
+        self.assertEqual(document["x-complyroll"]["reporting"], stateless)
         for windows in self.windows(document).values():
             for window in windows:
                 self.assertNotIn("recorded", window)
@@ -173,6 +199,51 @@ class ReportingAwarenessTests(ReportCase):
         self.assertNotIn(RECORDED_SENTENCE, markdown)
         self.assertNotIn("| Recorded | Tracking ID |", markdown)
         self.assertEqual(self.notes(document), [])
+
+    def test_every_report_kind_carries_the_window_keys_and_columns(self) -> None:
+        self.record()
+        listed = self.tracking({})
+        for kind in ("vdt", "avi", "historical"):
+            with self.subTest(kind=kind):
+                document, markdown = self.document(kind=kind)
+                self.assertEqual(
+                    [
+                        (item["recorded"], item["trackingId"])
+                        for item in self.windows(document)[MHR]
+                    ],
+                    [(True, listed[MHR_KEY])],
+                )
+                self.assertIn(RECORDED_SENTENCE, markdown)
+                self.assertIn(f"| yes | {listed[MHR_KEY]} |", markdown)
+
+    def test_a_window_names_the_effective_tracking_id_of_its_record(self) -> None:
+        self.record()
+        entry = {
+            "match": {
+                "sourceRecordId": "reporting-lapse",
+                "sourceType": "complyroll.reporting-cycle",
+                "contextKey": MHR_KEY,
+            },
+            "trackingId": "SYNTHETIC-RPT-0001",
+            "completedAt": "2026-09-02T00:00:00Z",
+            "isInternetReachable": False,
+            "isLikelyExploitable": False,
+            "pain": 2,
+            "potentialAgencyImpact": "SYNTHETIC. A missed monthly report delays what agencies see.",
+            "rationale": "SYNTHETIC. The September report was sent late.",
+            "evaluator": "SYNTHETIC evaluator",
+        }
+        path = self.workspace / "override.json"
+        path.write_text(json.dumps({"evaluations": [entry]}), encoding="utf-8")
+        self.succeeds(["cases", "evaluate", "--db", str(self.database), "--evaluations", str(path)])
+        for kind in ("vdt", "avi", "historical"):
+            with self.subTest(kind=kind):
+                document, markdown = self.document(kind=kind)
+                self.assertEqual(
+                    [item["trackingId"] for item in self.windows(document)[MHR]],
+                    ["SYNTHETIC-RPT-0001"],
+                )
+                self.assertIn("| yes | SYNTHETIC-RPT-0001 |", markdown)
 
     def test_a_run_with_no_log_has_no_block_and_reads_the_record_as_a_case(self) -> None:
         self.record()
@@ -264,7 +335,7 @@ class ReportingDivergenceTests(ReportCase):
                 notes = [item for item in self.notes(document) if MHR in item["location"]]
                 (note,) = notes
                 self.assertEqual(note["code"], "response_gap_contradicted")
-                self.assertEqual(note["location"], f"reporting-lapse {MHR} 2026-09-01T00:00:00Z")
+                self.assertEqual(note["location"], MHR_LOCATION)
                 self.assertIn(
                     f"carries the recorded response gap of the {MHR} reporting cycle from "
                     "2026-08-01T00:00:00Z that fell due 2026-09-01T00:00:00Z, but the reporting "
@@ -283,9 +354,11 @@ class ReportingDivergenceTests(ReportCase):
         (note,) = [item for item in self.notes(document) if MHR in item["location"]]
         self.assertIn("declares a delivery of VER-TFR-MHR at 2026-08-05T00:00:00Z", note["message"])
 
-    def test_a_delivery_at_the_anchor_or_after_the_due_instant_keeps_the_same_record(
+    def test_a_delivery_at_the_anchor_or_after_the_due_instant_keeps_the_window_recorded(
         self,
     ) -> None:
+        # The window is still derived here, so the disproof is never read; its strict lower
+        # bound is held by the test after this one, on a record no window matches.
         self.record()
         for delivered in ("2026-08-01T00:00:00Z", "2026-09-05T00:00:00Z"):
             with self.subTest(delivered=delivered):
@@ -294,6 +367,22 @@ class ReportingDivergenceTests(ReportCase):
                 self.assertEqual(
                     [item for item in self.notes(document) if MHR in item["location"]], []
                 )
+
+    def test_a_delivery_at_a_recorded_anchor_is_outside_its_cycle_and_one_after_inside(
+        self,
+    ) -> None:
+        self.record()
+        # Under Class B the VER-TFR-MRH record from 10 August is no window's, so the disproof is
+        # read: the delivery exactly at its anchor is outside `(anchorAt, dueAt]`, and one a
+        # microsecond later is inside.
+        at_anchor, _ = self.document(certification_class="B")
+        (unmatched,) = [item for item in self.notes(at_anchor) if item["location"] == MRH_LOCATION]
+        self.assertEqual(unmatched["code"], "response_gap_unmatched")
+        after = rules_with(VER_TFR_MRH=["2026-08-10T00:00:00Z", "2026-08-10T00:00:00.000001Z"])
+        inside, _ = self.document(after, certification_class="B")
+        (contradicted,) = [item for item in self.notes(inside) if item["location"] == MRH_LOCATION]
+        self.assertEqual(contradicted["code"], "response_gap_contradicted")
+        self.assertIn("at 2026-08-10T00:00:00.000001Z, inside that cycle", contradicted["message"])
 
     def test_a_record_another_class_derives_no_window_for_is_unmatched(self) -> None:
         self.record()
@@ -305,7 +394,7 @@ class ReportingDivergenceTests(ReportCase):
             codes,
             [
                 ("response_gap_unrecorded", f"history-reporting-log {MRH}"),
-                ("response_gap_unmatched", f"reporting-lapse {MRH} 2026-08-24T00:00:00Z"),
+                ("response_gap_unmatched", MRH_LOCATION),
             ],
         )
         message = self.notes(document)[1]["message"]
@@ -368,10 +457,133 @@ class ReportingDivergenceTests(ReportCase):
             [(item["code"], item["location"]) for item in self.notes(document)],
             [
                 ("response_gap_unrecorded", f"history-reporting-log {MRH}"),
-                ("response_gap_contradicted", f"reporting-lapse {MHR} 2026-09-01T00:00:00Z"),
-                ("response_gap_unmatched", f"reporting-lapse {MRH} 2026-08-24T00:00:00Z"),
+                ("response_gap_contradicted", MHR_LOCATION),
+                ("response_gap_unmatched", MRH_LOCATION),
             ],
         )
+
+
+# *--- Library ---*
+
+
+def aware_notes(
+    records: Sequence[Observation], log: ReportingLog, as_of: datetime
+) -> list[tuple[str, str, str]]:
+    """Compile the records aware of `log` and return each divergence note's code, place, text."""
+    record_set = compile_record_set(
+        artifacts=(),
+        observations=tuple(records),
+        ingest_diagnostics=(),
+        evaluations_by_tracking_id={},
+        attestation=DetectionAttestation(),
+        options=replace(
+            options(as_of=as_of, detected_at=None, period_from=None, period_to=None),
+            reporting=log,
+        ),
+        reporting_gap_aware=True,
+    )
+    return [
+        (item.code, item.location or "", item.message)
+        for item in record_set.diagnostics
+        if item.code in DIVERGENCE_CODES
+    ]
+
+
+def records_of(log: ReportingLog, as_of: datetime) -> tuple[Observation, ...]:
+    return reporting_lapse_observations(walk(log, as_of), ingested_at=as_of)
+
+
+def at(month: int, day: int) -> datetime:
+    return datetime(2026, month, day, 10, 0, tzinfo=UTC)
+
+
+class ReportingLibraryNoteTests(unittest.TestCase):
+    """Locations and order of the three notes, read through the compiler directly."""
+
+    def test_two_anchors_falling_due_at_one_instant_never_share_a_location(self) -> None:
+        # Month-end clamping: cycles from 29 and 30 January both fall due 28 February.
+        as_of = at(3, 10)
+        recorded = (
+            *records_of(log_of(rule(MHR, at(1, 29))), as_of),
+            *records_of(log_of(rule(MHR, at(1, 30))), as_of),
+        )
+        notes = aware_notes(recorded, log_of(rule(MHR, at(1, 31))), as_of)
+        self.assertEqual(
+            [(code, location) for code, location, _ in notes],
+            [
+                ("response_gap_unrecorded", f"test-reporting-log {MHR}"),
+                (
+                    "response_gap_unmatched",
+                    f"reporting-lapse {MHR} 2026-01-29T10:00:00Z 2026-02-28T10:00:00Z",
+                ),
+                (
+                    "response_gap_unmatched",
+                    f"reporting-lapse {MHR} 2026-01-30T10:00:00Z 2026-02-28T10:00:00Z",
+                ),
+            ],
+        )
+
+    def test_two_windows_and_two_records_of_one_rule_each_follow_due_order(self) -> None:
+        as_of = at(4, 1)
+        # The record's log: late deliveries give two lapsed cycles, due 3 February and 22 March.
+        recorded = records_of(log_of(rule(MHR, at(1, 3), at(2, 22))), as_of)
+        # The run's log gives two others, due 1 February and 20 March, that no record carries.
+        notes = aware_notes(recorded, log_of(rule(MHR, at(1, 1), at(2, 20))), as_of)
+        self.assertEqual(
+            [(code, location) for code, location, _ in notes],
+            [
+                ("response_gap_unrecorded", f"test-reporting-log {MHR}"),
+                ("response_gap_unrecorded", f"test-reporting-log {MHR}"),
+                (
+                    "response_gap_unmatched",
+                    f"reporting-lapse {MHR} 2026-01-03T10:00:00Z 2026-02-03T10:00:00Z",
+                ),
+                (
+                    "response_gap_unmatched",
+                    f"reporting-lapse {MHR} 2026-02-22T10:00:00Z 2026-03-22T10:00:00Z",
+                ),
+            ],
+        )
+        self.assertIn("fell due 2026-02-01T10:00:00Z", notes[0][2])
+        self.assertIn("fell due 2026-03-20T10:00:00Z", notes[1][2])
+
+
+class ReportingMarkerTests(StoreCase):
+    """Awareness follows a reporting lapse record, never the schema marker (F-03, G1)."""
+
+    def report(self) -> Any:
+        log = log_of(rule(MHR, datetime(2026, 7, 1, tzinfo=UTC)))
+        return compile_record_set_from_history(
+            self.repository, options=replace(options(), reporting=log)
+        )
+
+    def test_a_reporting_lapse_in_a_store_below_schema_9_is_read_aware(self) -> None:
+        record = stream_record()
+        self.stage(
+            response_gap_stream_id_of(record),
+            [
+                (RESPONSE_GAP_REPORTING_LAPSED, response_gap_head_payload(record)),
+                ("observation.recorded", record.to_canonical_dict()),
+            ],
+            requires_schema=8,
+        )
+        self.assertEqual(self.store.schema_version, 8)
+        mapping = self.report().reporting_gap_records
+        assert mapping is not None
+        self.assertEqual([value is not None for value in mapping.values()], [True])
+
+    def test_a_store_marked_9_with_no_reporting_lapse_is_read_unaware(self) -> None:
+        plan = plan_record()
+        self.stage(
+            response_gap_stream_id_of(plan),
+            [
+                (response_gap_head_type(plan), response_gap_head_payload(plan)),
+                ("observation.recorded", plan.to_canonical_dict()),
+            ],
+            requires_schema=9,
+        )
+        self.assertEqual(self.store.schema_version, 9)
+        self.assertIsNone(self.report().reporting_gap_records)
 
 
 if __name__ == "__main__":

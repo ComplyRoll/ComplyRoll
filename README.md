@@ -16,44 +16,80 @@ represented as FedRAMP approved.
 
 ## Quick start
 
-Install the latest pre-release with `pip install --pre complyroll`. The walkthrough below uses the
-synthetic sample files in this repository, so run it from a source checkout, with Python 3.11 or
-newer:
+ComplyRoll needs Python 3.11 or newer. Install the latest pre-release:
+
+```bash
+pip install --pre complyroll
+```
+
+The walkthrough below uses the synthetic sample files in this repository, so run it from a source
+checkout:
 
 ```bash
 git clone https://github.com/ComplyRoll/ComplyRoll.git && cd ComplyRoll
-python3 -m venv .venv && . .venv/bin/activate && python3 -m pip install -e .
+python3 -m venv .venv && . .venv/bin/activate
+python3 -m pip install -e .
+```
 
-complyroll report vdt tests/fixtures/ubuntu-host.cklb tests/fixtures/windows-host.ckl \
-  tests/fixtures/openscap-results.xml --class C --package-uri https://example.test/cpo \
-  --from 2026-08-01T00:00:00Z --to 2026-08-31T23:59:59Z --as-of 2026-08-21T12:00:00Z \
-  --detected-at 2026-08-01T00:00:00Z --evaluations examples/evaluations.json \
+Compile a Vulnerability Detail report from three scanner exports, then validate it offline against
+the pinned official schema:
+
+```bash
+complyroll report vdt \
+  tests/fixtures/ubuntu-host.cklb tests/fixtures/windows-host.ckl \
+  tests/fixtures/openscap-results.xml \
+  --class C --package-uri https://example.test/cpo \
+  --from 2026-08-01T00:00:00Z --to 2026-08-31T23:59:59Z \
+  --as-of 2026-08-21T12:00:00Z --detected-at 2026-08-01T00:00:00Z \
+  --evaluations examples/evaluations.json \
   -o report.json --markdown report.md
+
 complyroll validate report.json --schema vulnerability-detail
 ```
 
+The run writes `report.json` and its Markdown twin, `report.md`. The report includes internal
+resource identifiers and provider rationale, so redact it before sharing with an agency.
+
+<details>
+<summary>Why the run prints three warnings</summary>
+
 The fixtures declare no scan time, so `report vdt` warns `source_timestamp_missing` three times
-and `--detected-at` attests one. Next, record the same work as append-only history and
-rebuild the report from it ([ADR 0008][adr-0008]). The two reports are byte-identical, so `cmp`
-prints nothing:
+and `--detected-at` attests one.
+
+</details>
+
+<details>
+<summary>Record the same work as history and rebuild the report from it</summary>
+
+Record the same work as append-only history and rebuild the report from it
+([ADR 0008][adr-0008]). The two reports are byte-identical, so `cmp` prints nothing:
 
 ```bash
-complyroll ingest tests/fixtures/ubuntu-host.cklb tests/fixtures/windows-host.ckl \
-  tests/fixtures/openscap-results.xml --db complyroll.db --as-of 2026-08-21T12:00:00Z
+complyroll ingest \
+  tests/fixtures/ubuntu-host.cklb tests/fixtures/windows-host.ckl \
+  tests/fixtures/openscap-results.xml \
+  --db complyroll.db --as-of 2026-08-21T12:00:00Z
+
 complyroll cases correlate --db complyroll.db
 complyroll cases attest-detection --db complyroll.db --all-missing \
-  --detected-at 2026-08-01T00:00:00Z --rationale "The fixtures declare no assessment timestamp."
+  --detected-at 2026-08-01T00:00:00Z \
+  --rationale "The fixtures declare no assessment timestamp."
 complyroll cases evaluate --db complyroll.db --evaluations examples/evaluations.json
-complyroll report vdt --db complyroll.db --class C --package-uri https://example.test/cpo \
-  --from 2026-08-01T00:00:00Z --to 2026-08-31T23:59:59Z --as-of 2026-08-21T12:00:00Z \
+
+complyroll report vdt --db complyroll.db \
+  --class C --package-uri https://example.test/cpo \
+  --from 2026-08-01T00:00:00Z --to 2026-08-31T23:59:59Z \
+  --as-of 2026-08-21T12:00:00Z \
   -o report-from-history.json --markdown report-from-history.md
+
 cmp report.json report-from-history.json && cmp report.md report-from-history.md
 ```
 
-The report includes internal resource identifiers and provider rationale, so redact it before
-sharing with an agency. [`examples/README.md`][examples] continues from here with the other two
-reports, SARIF, KEV, coverage and coverage gaps, HDF, failed imports, remediations that did not
-hold, planned reductions that passed, the reporting clocks, and the Python API.
+</details>
+
+[`examples/README.md`][examples] continues from here with the other two reports, SARIF, KEV,
+coverage and coverage gaps, HDF, failed imports, remediations that did not hold, planned
+reductions that passed, the reporting clocks, and the Python API.
 
 ## What it does
 

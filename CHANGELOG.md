@@ -9,6 +9,9 @@ All notable project changes will be documented here.
 - Documents only: the README's "What it does" section is six lines, and its table of surfaces
   and its list of what a result does not mean move, unchanged, to the top of `docs/CLI.md` as "At
   a glance". The README gains a "Follow along" section with the project page and site links.
+- Documents only: the README's quick start is regrouped. Install, checkout, and the report run
+  are separate blocks with the flags grouped by purpose, and the note on the three warnings and
+  the history walkthrough sit in two collapsed sections. Every command is the one it was.
 
 ## 0.6.0a0 - 2026-11-28
 

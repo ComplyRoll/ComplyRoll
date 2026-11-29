@@ -61,6 +61,9 @@ Target: 1 to 2 weeks
 
 ### Completion record
 
+<details>
+<summary>What the ingestion kernel shipped, from adapters to the pinned rules source</summary>
+
 - The CKLB, CKL, XCCDF/ARF, and CCI implementations now conform to explicit adapter and mapping
   protocols.
 - The installed `stigroll` entry point and repository-root `stigroll.py` launcher preserve the
@@ -78,6 +81,8 @@ Target: 1 to 2 weeks
 - Synthetic CKLB, CKL, XCCDF, and CCI fixtures plus predecessor-generated golden files verify
   compatibility without customer data.
 
+</details>
+
 ## Phase 1: VDR case engine and official VER exports
 
 Target: 3 to 4 weeks
@@ -86,6 +91,9 @@ Target: 3 to 4 weeks
 accepted-vulnerability and historical-activity reports)
 
 ### Current progress
+
+<details>
+<summary>Progress notes: event log, rules snapshot, policy clocks and report schemas</summary>
 
 - Schema version 1 establishes an append-only SQLite event log, ordered global replay, unique
   event and stream-version constraints, canonical payload digests, and projection checkpoints.
@@ -105,6 +113,8 @@ accepted-vulnerability and historical-activity reports)
 - Report validation returns deterministic, actionable JSON Pointers and complete schema
   provenance; golden examples cover Vulnerability Detail, Accepted Vulnerability, and Historical
   Activity documents.
+
+</details>
 
 ### Deliverables
 
@@ -173,6 +183,9 @@ backlog. Each says so below.
 
 ### Deliverables
 
+<details>
+<summary>The Phase 2 deliverables with completion dates, ADRs and the three that moved on</summary>
+
 - SARIF adapter. **Complete, 2026-09-20** (ADR 0011).
 - CycloneDX adapter. **Complete, 2026-10-19** (ADR 0016). SPDX is not read yet.
 - CISA KEV enrichment. **Complete, 2026-09-25** (ADR 0012).
@@ -215,6 +228,8 @@ backlog. Each says so below.
   enrichment above. **Moved, 2026-11-14**, as a scope change: the records and the recurrence
   clocks to Phase 3, and HTML report output to the unscheduled backlog below, because each report
   already ships a Markdown twin rendered from the same records.
+
+</details>
 
 ### Exit criteria
 
@@ -342,6 +357,9 @@ Target: after the local engine is stable
 
 ## Immediate backlog
 
+<details>
+<summary>The nine early backlog items, each marked complete with its ADR</summary>
+
 1. Define the SQLite event and projection schema. **Complete, 2026-08-20.**
 2. Implement class-aware policy selection from the pinned rules source. **Complete, 2026-08-20.**
 3. Write golden tests for Class B and Class C evaluation and response clocks.
@@ -377,6 +395,8 @@ Target: after the local engine is stable
    under a successful invocation is one artifact-origin PASS observation of the scope it names,
    not the system-origin observation this item asked for, because it is bound to the log's
    bytes, ADR 0002; the log ingests on both paths and the `clean_scan` refusal is retired).
+
+</details>
 
 ## Unscheduled backlog
 

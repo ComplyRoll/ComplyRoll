@@ -19,6 +19,9 @@ offline bundle before validation begins. Digests are of the bytes served by GitH
 `https://fedramp.gov/schemas/` serves the same documents minified, so byte digests differ there
 while the parsed JSON is identical.
 
+<details>
+<summary>How the NMV recurrence clock and the KEV due date are read</summary>
+
 `VDR-TFR-NMV` carries a structured three-month `MUST` timeframe since rules `2026.09.13.01`, and
 the policy layer exposes it through `SelectedRule.timeframe` and `deadline_for_rule`. The reports
 do not turn it into a per-vulnerability deadline: the rule is a recurrence clock on each
@@ -33,6 +36,11 @@ its `dueDate` is used literally. The rule applies "even if the vulnerability has
 mitigated", so the clock stops only on remediation or a false-positive finding, and never on
 mitigation or on acceptance. The due instant is the end of the published date in UTC, the
 midnight that begins the following day, and it does not read `--calendar-tz`.
+
+</details>
+
+<details>
+<summary>Two upstream gaps ComplyRoll raised with FedRAMP and how each was resolved</summary>
 
 ComplyRoll raised the missing pair on 2026-08-24 as
 [FedRAMP/community discussion 164](https://github.com/FedRAMP/community/discussions/164):
@@ -59,6 +67,8 @@ closed two other upstream issues by adding an optional `painReductionEvents` arr
 `vulnerabilityDetail` (issue 7) and `Remediated` to the `finalDisposition` enumeration
 (issue 3). ComplyRoll adopted that pin on 2026-09-04 (ADR 0009), and completed reductions now
 publish in the official slot.
+
+</details>
 
 ## Current program context
 
@@ -205,6 +215,9 @@ code reads each one from it.
 only 20x Classes B and C are modeled. An unknown drift likelihood takes the shorter drift window
 and raises WARNING `drift_likelihood_unknown`.
 
+<details>
+<summary>The rules for how a clock reads evidence, from matching to decommissioning</summary>
+
 How a clock reads the evidence:
 
 - **Matching is exact.** An observation counts for an entry when its resource type and id equal
@@ -241,6 +254,8 @@ How a clock reads the evidence:
 - **Omissions show.** Observed resources the inventory does not name are listed as unregistered
   with their observation counts.
 
+</details>
+
 Each clock takes the first status that applies:
 
 | Status | Meaning |
@@ -261,6 +276,9 @@ says so in fixed text, together with the reading that `VDR-TFR-MVX` comes from d
 until Phase 3 validation runs exist. Force is printed on every clock and window, so a lapsed
 SHOULD window never reads as a MUST violation.
 
+<details>
+<summary>How a closed coverage window becomes a case and what the record means</summary>
+
 A window that closed with no verification can also become a `VDR-CSO-FAV` system observation and
 case (ADR 0015, third pull request). On the stateless path `--record-coverage-gaps` records each
 window of the run, and in the store `cases coverage` records each one once, on a coverage stream
@@ -272,6 +290,8 @@ only by a disposition: a later verification resumes the window and never erases 
 exits 3, as a recorded failure does. A gap records that ComplyRoll found no verification inside
 the window, not that the resource has a vulnerability. Without the flag or the command the block
 only lists the window. `VDR-TFR-MVF` and Class D stay out of scope.
+
+</details>
 
 ## Change-triggered detection
 
@@ -292,6 +312,9 @@ ComplyRoll records `significant` and `rationale` and derives neither. A `detecte
 detection process reached a resource at or after the change, not that the resource is free of
 vulnerabilities or that the rule is met. A change without `detectBy` is tracked but never lapses.
 
+<details>
+<summary>How a closed change window becomes a case and what the record means</summary>
+
 A change window that closed with no verification can also become a `VDR-CSO-FAV` system
 observation and case (ADR 0018, third pull request). On the stateless path `--record-change-gaps`
 records each closed window of the run, and in the store `cases changes` records each one once, on
@@ -305,6 +328,8 @@ gap. The run exits 3, as a recorded failure does. A gap records that ComplyRoll 
 verification between the change and the window close, not that the resource has a vulnerability,
 and a closed SHOULD window is not a MUST violation. Without the flag or the command the block only
 lists the row.
+
+</details>
 
 ## SBOM evidence
 
@@ -325,6 +350,9 @@ twice. Two different tools reporting one CVE are two cases too, until cross-sour
 exists. One case spans every image the CVE was found in, so its IRV, LEV, and PAIN cannot differ
 per image; an evaluator who finds the CVE false positive in one product and real in another must
 not mark the whole case false positive.
+
+<details>
+<summary>Detection time, embedded VEX handling and the evaluator guidance table</summary>
 
 The detection time is the document's `metadata.timestamp`. Grype and Trivy write the time the
 match finished, so a re-match of an old SBOM carries the re-match time and starts the clocks then,
@@ -352,6 +380,8 @@ evaluate`; none of it is stated by the dataset, and ComplyRoll applies none of i
 | `exploitable` | no disposition | sets no LEV, IRV, or PAIN |
 | `in_triage` | no disposition | the `VER-TFR-EVU` clock keeps running from detection |
 | `response` `will_not_fix` or `can_not_fix` | none | acceptance is the provider's decision with a rationale, never automatic |
+
+</details>
 
 ## Class C operational mapping
 

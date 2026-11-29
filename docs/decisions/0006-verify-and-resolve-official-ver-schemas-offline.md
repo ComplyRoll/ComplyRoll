@@ -92,3 +92,23 @@ byte-identical to the `0.1.1` copies pinned above, so their manifest entries and
 unchanged. The manifest process this record describes was followed as written: the manifest
 records the new commit, retrieval time, version, and digest, and the loader verifies them before
 any schema is used. What changed inside the schema and why ComplyRoll adopted it are in ADR 0009.
+
+## Amendment 2026-11-29: re-pin to Common Definitions 0.4.2
+
+The bundle now pins `FedRAMP/schemas` commit `8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c`, the
+head of `main` on 2026-11-29. Of the four bundled documents only Common Definitions differs
+from the earlier pin: it moves from version `0.3.0` to `0.4.2`, SHA-256
+`b12a8d8bc2b7443c24114f4639ed49c9d3348c50b96519539a39cf3f76062c54`. The three report schemas at
+that commit are byte-identical to the `0.1.1` copies already pinned, so their manifest entries
+and digests are unchanged. The manifest process this record describes was followed as written.
+
+The upstream changelog gives three steps. `0.4.0` (2026-09-23) adds a shared
+`contactInformation` definition that no bundled report schema references. `0.4.1` (2026-10-16)
+adds `0` to the `nRating` enumeration, matching the N0 rating `VER-EVA-EPA` gained in the rules
+dataset. `0.4.2` (2026-10-27) rewords that definition's description so it names N0.
+
+One behavior follows. `complyroll validate` now reports a document whose rating is `0` as
+valid, where the `0.3.0` bundle refused it at the enumeration; a rating of `6` is still
+refused. The compiler emits no such document, because it does not accept N0 as an input (ADR
+0005, amendment of the same date), so no report ComplyRoll writes changes. The other upstream
+commits since the earlier pin change schemas ComplyRoll does not bundle.

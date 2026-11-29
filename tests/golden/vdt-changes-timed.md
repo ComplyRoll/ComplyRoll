@@ -10,8 +10,8 @@
 
 | Source | Reference | Digest |
 |---|---|---|
-| Rules dataset | https://github.com/FedRAMP/rules at 58487bda77d76d9ce334304ec2e779ece7cc7d54 (version 2026.09.13.02, updated 2026-09-13) | 64915d88e72353c95f321ea4a9014516ac9441972cbd7f3d1abef7d1514c8fc8 |
-| Report schema | https://github.com/FedRAMP/schemas at 5156719aa7d0def16cf66f6197db9d6c0024e0e7 (https://fedramp.gov/schemas/fedramp-vulnerability-detail-report-schema-2026-06-24.json version 0.1.1) | 5e9499e8cb9d0367c888ce41040175270fc9f007ae4f61d0ced34cca81cfe497 |
+| Rules dataset | https://github.com/FedRAMP/rules at 64fa769510416fa75fd00a4689466094265b8083 (version 2026.11.02.01, updated 2026-11-02) | 782faecae3eee4aa2aa9d32cdb0de4c929524f2e41dc1f3d143a94a9ca64c4e3 |
+| Report schema | https://github.com/FedRAMP/schemas at 8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c (https://fedramp.gov/schemas/fedramp-vulnerability-detail-report-schema-2026-06-24.json version 0.1.1) | 5e9499e8cb9d0367c888ce41040175270fc9f007ae4f61d0ced34cca81cfe497 |
 | Generator | complyroll 0.6.0a0 | n/a |
 
 ## Summary
@@ -84,7 +84,7 @@ Every reported vulnerability carried a detection time from its source artifact. 
 
 ## Coverage
 
-Coverage of the inventory timed-boundary (5 entries, 1526 bytes, SHA-256 49e3d4806d4bd6cd9e918b2751b5aeb1c9fe8473398b104799fb27fb62b35c2e) as of 2026-09-03T12:00:00Z, with clocks from rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54.
+Coverage of the inventory timed-boundary (5 entries, 1526 bytes, SHA-256 49e3d4806d4bd6cd9e918b2751b5aeb1c9fe8473398b104799fb27fb62b35c2e) as of 2026-09-03T12:00:00Z, with clocks from rules dataset commit 64fa769510416fa75fd00a4689466094265b8083.
 
 VDR-TFR-MVX is read from detection results until Phase 3 validation runs exist. Coverage is measured against the provider-supplied inventory named by its SHA-256 digest, so an observed resource the inventory omits is listed as unregistered and is never expected. Evidence that determined no status (NOT_REVIEWED, ERROR or UNKNOWN) examines a resource without verifying it, untimed evidence never anchors a clock, and a non-machine resource is verified only by an operator attestation. A current status is not a compliance finding.
 
@@ -151,7 +151,7 @@ No evidence was observed after as-of.
 
 ## Changes
 
-Changes declared in timed-changes (6 changes, 3063 bytes, SHA-256 72757cd6671011f642de47c2c1d854693fc375be55a884dbd5a6f333c4d6f48c), read against the inventory with SHA-256 49e3d4806d4bd6cd9e918b2751b5aeb1c9fe8473398b104799fb27fb62b35c2e as of 2026-09-03T12:00:00Z, under VDR-CSO-DAC (SHOULD) from rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54.
+Changes declared in timed-changes (6 changes, 3063 bytes, SHA-256 72757cd6671011f642de47c2c1d854693fc375be55a884dbd5a6f333c4d6f48c), read against the inventory with SHA-256 49e3d4806d4bd6cd9e918b2751b5aeb1c9fe8473398b104799fb27fb62b35c2e as of 2026-09-03T12:00:00Z, under VDR-CSO-DAC (SHOULD) from rules dataset commit 64fa769510416fa75fd00a4689466094265b8083.
 
 VDR-CSO-DAC states no timeframe, so a window here is only the provider's own detectBy, and a change without a window is tracked but never lapses. Changes are measured against the provider-supplied inventory named by its SHA-256 digest, so a resource it omits is listed as unregistered and opens no obligation. A detection obligation is satisfied only by a verification at or after the change and at or before as-of; an examination that verified nothing does not satisfy one, and neither does untimed evidence. A created change and a new entry's coverage clocks overlap on purpose, under different rules. A detected status is not a compliance finding.
 

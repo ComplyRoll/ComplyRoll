@@ -1,18 +1,18 @@
 # FedRAMP 2026 mapping
 
-Status date: **2026-10-15**
+Status date: **2026-11-29**
 
 This document is a design mapping, not a replacement for official rules. Runtime policy must use
 a pinned copy of the canonical [`FedRAMP/rules`](https://github.com/FedRAMP/rules) dataset.
 
 The current pin is recorded in `src/complyroll/data/fedramp-rules-source.json`: dataset version
-`2026.09.13.02` at commit `58487bda77d76d9ce334304ec2e779ece7cc7d54`, with separate rules and
+`2026.11.02.01` at commit `64fa769510416fa75fd00a4689466094265b8083`, with separate rules and
 schema SHA-256 digests. Phase 1 now bundles and verifies the exact official dataset bytes before
 selecting provider-facing 20x Class B or Class C rules. Runtime deadlines come from the selected
 structured rules rather than the planning tables below or application constants.
 
 The report-schema bundle is independently pinned to official `FedRAMP/schemas` commit
-`5156719aa7d0def16cf66f6197db9d6c0024e0e7`. It contains Common Definitions version `0.3.0` and
+`8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c`. It contains Common Definitions version `0.4.2` and
 the Vulnerability Detail, Accepted Vulnerability, and Historical VER Activity schemas at version
 `0.1.1`. Each document is digest verified and all cross-document references resolve from the
 offline bundle before validation begins. Digests are of the bytes served by GitHub at that commit;
@@ -72,10 +72,10 @@ publish in the official slot.
 
 ## Current program context
 
-FedRAMP 20x is in Phase 3 under the Consolidated Rules for 2026; FedRAMP describes it as a
-"widely available" certification path with Class A, B, and C rules finalized and Class D in a
-Phase 4 pilot. The Class A pipeline opened August 3, 2026 and the Class B and Class C pipelines
-open August 31, 2026 per the official timeline
+FedRAMP 20x runs under the Consolidated Rules for 2026, and its Class A, B, and C pipelines are
+open. For Class D, FedRAMP "anticipates piloting 20x Class D Certifications in late 2026 and
+making them available as a formal option in early 2027". The Class A pipeline opened August 3,
+2026 and the Class B and Class C pipelines opened August 31, 2026 per the official timeline
 (<https://www.fedramp.gov/2026/timeline/>). Class C is the practical successor to the prior
 Moderate route, but certification classes express assurance depth rather than replacing agency
 impact categorization one for one.
@@ -100,11 +100,12 @@ clock for the same reason: `VER-TFR-MHR` MUST, `VER-TFR-MRH` SHOULD (ADR 0020).
 
 ### Reportable-incident thresholds
 
-`VER-TFR-IRI`: Class C SHOULD (Class A/B MAY) treat internet-reachable, likely-exploitable
-vulnerabilities rated above N3 as FedRAMP reportable incidents until partially mitigated to N3 or
-below. `VER-TFR-NRI`: Class D SHOULD (A/B/C MAY) treat non-internet-reachable, likely-exploitable
-vulnerabilities at N5 as reportable incidents until N4 or below. ComplyRoll should derive an
-incident-candidate flag from class, IRV, LEV, and current PAIN.
+`VER-TFR-IRI`: Class C and Class D SHOULD (Class A/B MAY) treat internet-reachable,
+likely-exploitable vulnerabilities rated above N3 as FedRAMP reportable incidents until partially
+mitigated to N3 or below. `VER-TFR-NRI`: Class D SHOULD (A/B/C MAY) treat
+non-internet-reachable, likely-exploitable vulnerabilities at N5 as reportable incidents until N4
+or below. ComplyRoll should derive an incident-candidate flag from class, IRV, LEV, and current
+PAIN.
 
 ## VDR and VER must be implemented together
 
@@ -412,10 +413,24 @@ mitigation, full mitigation, or remediation.
 | N3 | 16 days | 32 days | 128 days |
 | N2 | 48 days | 128 days | 192 days |
 
-N1 vulnerabilities are handled during routine operations under the current table. KEVs also
-follow the due dates in the CISA catalog the operator supplies, which are used literally and are
-never recomputed from BOD 26-04 Table 1: ComplyRoll holds none of that table's per-asset inputs,
-and `VDR-TFR-KEV` names the catalog's dates.
+**PAIN N0 is not accepted yet.** Since rules `2026.10.05.01` `VER-EVA-EPA` lists a sixth
+rating, N0: "Exploitation is extremely unlikely to have any adverse effects on agencies that use
+the cloud service offering." Common Definitions `0.4.1` added `0` to the rating enumeration to
+match. The response table above runs from N2 to N5, and every `pain_timeframes` matrix in the
+pinned dataset carries the keys `1` to `5` only: in `VDR-TFR-PVR` the key `1` is present with
+no target, and no matrix has a key `0`. ComplyRoll refuses a rating of 0 in an evaluation, a
+completed reduction, and a planned target, as it did before the rating existed, and never writes
+one; `complyroll validate` accepts a document that carries one, because the official schema now
+does. What a zero rating does to an open response clock, to a reduction event, and to acceptance
+is undecided, so accepting N0 is a decision of its own (ADR 0005 and ADR 0006, amendments of
+2026-11-29).
+
+N1 has no row in the table either. `VDR-TFR-RMN` is the rule that reaches a vulnerability
+without one: "Providers SHOULD mitigate or remediate remaining vulnerabilities during routine
+operations as determined necessary by the provider." KEVs also follow the due dates in the CISA
+catalog the operator supplies, which are used literally and are never recomputed from BOD 26-04
+Table 1: ComplyRoll holds none of that table's per-asset inputs, and `VDR-TFR-KEV` names the
+catalog's dates.
 
 ## Required evaluation information
 
@@ -458,11 +473,14 @@ validating the required official structure and preventing key collisions.
 
 The current dataset contains 46 KSIs across 10 themes. `FRC-CSX-VVK` requires at least two
 automated verification/validation methods per KSI for Class C (one for Class B, four for Class
-D), and `FRC-CSX-MOT` requires six months of historical persistent validation metrics for Class C
-(eighteen for Class D). `SDR-CSX-KMT` additionally requires Class C providers to supply, per KSI,
-a 30-day summary, an up-to-one-year summary, and all daily metric data up to the past year where
-available. Four KSIs (`KSI-CNA-EIS`, `KSI-MLA-ALA`, `KSI-SVC-PRR`, `KSI-SVC-RUD`) are optional for
-Class B and required for Class C through `varies_by_class`.
+D). `SDR-CSX-KMT` covers historical metrics: Class C providers MUST supply, per KSI, a 30-day
+summary, an up-to-one-year summary, and all daily metric data, including the status of persistent
+validation, up to the past year where available; Class B providers SHOULD supply the two
+summaries; Class A MAY include historical metrics; and Class D "MUST significantly supersede the
+minimum requirements for lower Classes". `FRC-CSX-MOT`, which set six and eighteen months of
+history, was removed in `2026.10.08.01` as duplicative of this rule. Five KSIs (`KSI-CNA-EIS`,
+`KSI-MLA-ALA`, `KSI-SVC-PRR`, `KSI-SVC-RUD`, `KSI-SVC-VCM`) are optional for Class B and
+required for Class C through `varies_by_class`.
 
 ComplyRoll must record validation definitions and runs, not merely upload evidence files. A useful
 record includes objective, scope, code version, cycle, criteria, result, coverage, evidence,
@@ -488,8 +506,9 @@ can publish them with authorization, logging, redaction, and availability contro
 - Do not say POA&Ms universally disappeared; agencies may use provider vulnerability information
   in their own POA&M processes.
 - Do not use "internet accessible" as a substitute for "internet reachable."
-- Do not use mitigation and remediation interchangeably. Common Definitions `0.3.0` gives
-  remediation its own `finalDisposition` value, `Remediated`, distinct from `Fully Mitigated`.
+- Do not use mitigation and remediation interchangeably. Since version `0.3.0`, Common
+  Definitions gives remediation its own `finalDisposition` value, `Remediated`, distinct from
+  `Fully Mitigated`.
 - Do not embed superseded pilot drafts when stable 2026 rules exist.
 - Do not treat the acceptance instant as anything but the evaluation's `completedAt`. The
   accepted-vulnerability report selects by activity instants, so an acceptance recorded in a

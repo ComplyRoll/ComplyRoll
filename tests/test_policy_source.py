@@ -9,8 +9,8 @@ class RuleSourceManifestTests(unittest.TestCase):
     def test_bundled_manifest_is_pinned_and_valid(self) -> None:
         manifest = load_bundled_rule_source_manifest()
         self.assertEqual(manifest.repository, "https://github.com/FedRAMP/rules")
-        self.assertEqual(manifest.commit, "58487bda77d76d9ce334304ec2e779ece7cc7d54")
-        self.assertEqual(manifest.dataset_version, "2026.09.13.02")
+        self.assertEqual(manifest.commit, "64fa769510416fa75fd00a4689466094265b8083")
+        self.assertEqual(manifest.dataset_version, "2026.11.02.01")
         self.assertEqual(len(manifest.dataset_sha256), 64)
         self.assertEqual(len(manifest.schema_sha256), 64)
 

@@ -11,7 +11,7 @@
         "detectionSource": "heimdall-tools"
       },
       "overdueStatus": {
-        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-01T00:00:00Z and closed 2026-09-06T00:00:00Z with no evaluation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-01T00:00:00Z and closed 2026-09-06T00:00:00Z with no evaluation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
         "isOverdue": true
       },
       "providerTrackingId": "case-1706b7990cce1346",
@@ -60,7 +60,7 @@
         "detectionSource": "heimdall-tools"
       },
       "overdueStatus": {
-        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-01T00:00:00Z and closed 2026-09-06T00:00:00Z with no evaluation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-01T00:00:00Z and closed 2026-09-06T00:00:00Z with no evaluation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
         "isOverdue": true
       },
       "providerTrackingId": "case-057bbe4ee9dde990",
@@ -108,7 +108,7 @@
         "detectionSource": "heimdall-tools"
       },
       "overdueStatus": {
-        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-01T00:00:00Z and closed 2026-09-06T00:00:00Z with no evaluation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-01T00:00:00Z and closed 2026-09-06T00:00:00Z with no evaluation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
         "isOverdue": true
       },
       "providerTrackingId": "case-71446ac59461edb8",
@@ -201,7 +201,7 @@
         "detectionSource": "inspec"
       },
       "overdueStatus": {
-        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-08T16:01:30Z and closed 2026-09-13T16:01:30Z with no evaluation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-08T16:01:30Z and closed 2026-09-13T16:01:30Z with no evaluation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
         "isOverdue": true
       },
       "providerTrackingId": "case-db1a983f4e0a849a",
@@ -335,14 +335,14 @@
       "complyroll.hdf": "2"
     },
     "rulesSource": {
-      "commit": "58487bda77d76d9ce334304ec2e779ece7cc7d54",
-      "datasetLastUpdated": "2026-09-13",
-      "datasetVersion": "2026.09.13.02",
+      "commit": "64fa769510416fa75fd00a4689466094265b8083",
+      "datasetLastUpdated": "2026-11-02",
+      "datasetVersion": "2026.11.02.01",
       "repository": "https://github.com/FedRAMP/rules",
-      "sha256": "64915d88e72353c95f321ea4a9014516ac9441972cbd7f3d1abef7d1514c8fc8"
+      "sha256": "782faecae3eee4aa2aa9d32cdb0de4c929524f2e41dc1f3d143a94a9ca64c4e3"
     },
     "schemaSource": {
-      "commit": "5156719aa7d0def16cf66f6197db9d6c0024e0e7",
+      "commit": "8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c",
       "repository": "https://github.com/FedRAMP/schemas",
       "schemaId": "https://fedramp.gov/schemas/fedramp-vulnerability-detail-report-schema-2026-06-24.json",
       "schemaVersion": "0.1.1",

@@ -6,6 +6,27 @@ All notable project changes will be documented here.
 
 ### Changed
 
+- The rules dataset now pins `FedRAMP/rules` commit `64fa7695`, dataset version `2026.11.02.01`
+  (ADR 0005 amendment), and the report-schema bundle pins `FedRAMP/schemas` commit `8fe79fa5`,
+  which carries Common Definitions `0.4.2` (ADR 0006 amendment); the three report schemas are
+  byte-identical at `0.1.1`. In the VDR and VER scope ComplyRoll selects, no rule was added or
+  removed and no timeframe, force, or PAIN matrix entry moved: fourteen rules gained NIST SP
+  800-53 control mappings the selector does not read, and `VER-EVA-EPA` gained a rating N0 for a
+  vulnerability "extremely unlikely to have any adverse effects". Every report golden moves in
+  its rules and schema provenance values and in the overdue explanations that cite the dataset
+  commit, and nowhere else. ComplyRoll does not accept N0 yet: a rating of 0 in an evaluation is
+  refused as before. No `pain_timeframes` matrix has a key for it, what it does to an open
+  response clock is undecided, and accepting it waits on its own decision record. One behavior
+  changes: `complyroll validate` now reports a document whose
+  rating is 0 as valid, because the official schema allows it since Common Definitions `0.4.1`.
+- Documents only: `docs/FEDRAMP_2026_MAPPING.md` was rechecked against FedRAMP's Markdown corpus
+  (`FedRAMP/2026-markdown` at `888be032`, built from the pinned rules commit) and its status date
+  moves to 2026-11-29. It no longer cites `FRC-CSX-MOT` as a current rule, since FedRAMP removed
+  it in `2026.10.08.01` as duplicative of `SDR-CSX-KMT`; it gives that rule's current force per
+  class; it counts five KSIs that vary by class, where it said four; it names
+  `VDR-TFR-RMN` as the rule that reaches a vulnerability with no row in the PAIN response table;
+  it adds Class D to `VER-TFR-IRI`; and its program-context paragraph quotes FedRAMP's current
+  statement on Class D in place of wording the corpus does not carry.
 - Documents only: the README's "What it does" section is six lines, and its table of surfaces
   and its list of what a result does not mean move, unchanged, to the top of `docs/CLI.md` as "At
   a glance". The README gains a "Follow along" section with the project page and site links.

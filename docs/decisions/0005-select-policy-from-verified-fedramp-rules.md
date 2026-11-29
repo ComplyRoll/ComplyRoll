@@ -105,3 +105,43 @@ stored, and it is pinned in the published report by the SHA-256 of the bytes tha
 force, name, and null timeframe come from the rules commit and not from this compiler; a
 selected policy that lacks the rule raises `kev_rule_unavailable` rather than supplying one.
 Business-day deadlines still have no authoritative calendar and remain unsupported.
+
+## Amendment 2026-11-29: re-pin to rules 2026.11.02.01
+
+The bundle now pins `FedRAMP/rules` commit `64fa769510416fa75fd00a4689466094265b8083`, dataset
+version `2026.11.02.01`, last updated 2026-11-02, SHA-256
+`782faecae3eee4aa2aa9d32cdb0de4c929524f2e41dc1f3d143a94a9ca64c4e3`, and the schema at that
+commit, SHA-256 `2fb59963b5b9161acb1354a2b76fda8b8a832275e1ac1ad93315c031ca350f8d`. It is five
+upstream commits past the earlier pin (pull requests 36, 40, 37, and 51, and one direct commit).
+The process this record describes was followed as written: the manifest records the new commit,
+retrieval time, version, last-updated value, and both digests, and the loader verifies them
+before any rule is selected.
+
+Within the VDR and VER documents the selector reads, no rule was added or removed (18 and 23),
+and no timeframe, force, class, or PAIN matrix entry moved, as the policy golden shows: its only
+changed lines are the three source values. What did change there:
+
+- Fourteen rules gained a `controls` array of NIST SP 800-53 identifiers and a matching
+  `updated` entry dated 2026-10-13: ten in VDR (`VDR-CSO-DET`, `-RES`, `-FAV`, `-ADT`, `-DAC`,
+  `-MSP`, `-AKE`, `-SIR`, `VDR-TFR-PDD`, `-PVR`) and four in VER (`VER-EVA-EPA`, `-EFA`,
+  `VER-RPT-PER`, `-VDT`). The selector reads neither field.
+- `VER-EVA-EPA` changed on 2026-10-05. Its statement now asks for the "likely potential agency
+  impact", and its list of Potential Agency Impact N-ratings begins with a new **N0**:
+  "Exploitation is extremely unlikely to have any adverse effects on agencies that use the cloud
+  service offering." The upstream note reads "added PAIN0 to clarify that likely potential
+  agency impact can be entirely mitigated/remediated." Its `terms` array gained "Likely".
+
+ComplyRoll does not accept N0 with this pin. An evaluation, a reduction, or a planned target
+that states a rating of 0 is refused as before, and `PainRating` still runs from N1 to N5. Two
+things stand in the way. First, no `pain_timeframes` matrix at this commit has a key `0`: each
+carries the keys `1` to `5`, and where a rating has no target, as N1 has none in
+`VDR-TFR-PVR`, its key is present and empty. The dataset says "no target" of N1 and says nothing
+of N0. Second, what a zero rating does to an open response clock, to a reduction event, and to
+acceptance is a policy decision this record does not make. It needs its own decision record.
+Until then the limit is stated in `docs/FEDRAMP_2026_MAPPING.md`, and a provider who rates a
+vulnerability N0 cannot record that rating in ComplyRoll.
+
+The schema at the new commit adds optional `issue` URIs to update-history entries, an optional
+boolean `notification[].optional`, and `g` and `G` to the shared class enumerations, and it
+rewords the description of the normative-force enumeration. None is inside the fields the loader
+parses, and the loader accepted the new dataset unchanged.

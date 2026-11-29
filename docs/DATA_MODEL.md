@@ -594,10 +594,12 @@ schema version 6, and one that never records a change gap stays at its version.
 
 ## Response gaps
 
-Three failures of the response process become `VDR-CSO-FAV` system observations in a store,
-recorded by `cases response-gaps` (ADR 0019). None is a weakness found on a resource; each records
-that the response process failed. The third, the lapsed planned response, came with ADR 0019's
-section of 2026-11-27 and is described after the first two.
+Four failures of the response process become `VDR-CSO-FAV` system observations in a store,
+recorded by `cases response-gaps` (ADR 0019, and ADR 0020 for the fourth). None is a weakness
+found on a resource; each records that the response process failed. The third, the lapsed planned
+response, came with ADR 0019's section of 2026-11-27 and is described after the first two. The
+fourth, the lapsed reporting cycle, is recorded only on a run given `--reporting FILE` (ADR 0020,
+section of 2026-11-28) and is described last.
 
 A remediation that did not hold is a case whose disposition resolves to `remediated` (`remediated`,
 or `closed` as `remediated`) with an open artifact observation of its group detected strictly after
@@ -818,9 +820,9 @@ recorded, not that it was recorded by `dueAt`, and no field reports lateness, AD
 2026-10-26), the grouped observation ids and affected resources
 (`observationIds`, `resources`), the detection-time source (`detectedAtSource`: `artifact`,
 `artifact-partial`, `attestation`, or `system` for a detection process failure, a coverage gap,
-or a change detection gap), and the evaluator and rationale (`evaluator`, `rationale`). The KEV
-keys, `detectionFailures`, `coverage`, `changes`, and `reporting` described above live under the
-same key.
+a change detection gap, or a response gap), and the evaluator and rationale (`evaluator`,
+`rationale`). The KEV keys, `detectionFailures`, `coverage`, `changes`, and `reporting` described
+above live under the same key.
 
 The JSON is the complete machine record. The Markdown twin renders the same records for a reader,
 with a detail section per vulnerability, and a parity test checks that the twin states every
@@ -908,7 +910,7 @@ Planned fields not carried yet: `service_id` (cloud service or component members
 | `disposition` | Open, pass, not applicable, not reviewed, error, or unknown |
 | `evidence_ids` | Content-addressed supporting evidence |
 | `source_artifact_digest` | Integrity and idempotency anchor (lowercase hex; blank for system observations) |
-| `origin` | `artifact` for observations parsed from a source file; `system` for observations ComplyRoll generates about its own detection and response process: detection process failures since ADR 0014, coverage gaps since ADR 0015, change detection gaps since ADR 0018, and remediation recurrences, lapsed attestations and lapsed planned responses since ADR 0019 |
+| `origin` | `artifact` for observations parsed from a source file; `system` for observations ComplyRoll generates about its own detection and response process: detection process failures since ADR 0014, coverage gaps since ADR 0015, change detection gaps since ADR 0018, remediation recurrences, lapsed attestations and lapsed planned responses since ADR 0019, and lapsed reporting cycles since ADR 0020 |
 
 `observed_at` may be unknown when a source format does not declare an assessment timestamp.
 ComplyRoll records that absence and emits a diagnostic; it does not treat file modification or
@@ -926,7 +928,8 @@ context key, because ComplyRoll has no inventory of detection jobs yet; see Dete
 failures above and the ADR 0002 amendment of 2026-09-30. The second, for coverage gaps (ADR
 0015), keys on the inventory entry's `job` when it names one; see Coverage gaps above. The third,
 for change detection gaps (ADR 0018), keys on the change id; see Change gaps above. The fourth,
-fifth and sixth, for response gaps (ADR 0019), key on the case they name; see Response gaps above.
+fifth and sixth, for response gaps (ADR 0019), key on the case they name, and the seventh, for a
+lapsed reporting cycle (ADR 0020), on its rule and cycle; see Response gaps above.
 Failure cases stay keyed on the digest.
 
 A SARIF observation (ADR 0011) takes its identity from the literal source type `sarif`, the
@@ -1035,10 +1038,10 @@ evaluation is its latest. Durable history lives in the event log.
 `completedAt` is ordered against `detectedAt`. A report refuses a record whose evaluation completed
 strictly before a detection time that is the record's own (an artifact timestamp, an attestation,
 a recorded detection process failure, the window close of a coverage or change detection gap or
-of a lapsed attestation, the detection a remediation recurrence records, or the planned time of a
-lapsed planned response) with the ERROR `evaluation_before_detection`. A group
-with only some timestamps keeps its record and gets the WARNING
-`evaluation_before_partial_detection`, because an untimed observation may have detected the
+of a lapsed attestation, the detection a remediation recurrence records, the planned time of a
+lapsed planned response, or the due instant of a lapsed reporting cycle) with the ERROR
+`evaluation_before_detection`. A group with only some timestamps keeps its record and gets the
+WARNING `evaluation_before_partial_detection`, because an untimed observation may have detected the
 weakness earlier. `cases evaluate` checks every entry it matches, refuses on the ERROR and prints
 the WARNING. `cases attest-detection` checks only a detection time its own attestation decides, and
 `store verify` reports only the ERROR, at the current evaluation. Reductions and projections are

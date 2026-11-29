@@ -134,6 +134,16 @@ All notable project changes will be documented here.
   test finds six reserved source types. Exit 3 now covers six kinds of system record, from the
   same five places (ADR 0017 amendment 2026-11-27).
 - No existing golden moved.
+- Documents only: the README reads Phase 3 as in progress, its `cases response-gaps` row names
+  the reporting lapse, and its opening sentence no longer lists validation runs as an input,
+  which no build reads yet. `docs/BUILD_PLAN.md` gives Phase 3 a status line, and
+  `docs/SECURITY.md` no longer places the planned full-envelope digest in "the next" schema
+  version, and it states the `--reporting` log's bounds and what to redact from a report that
+  read one. `docs/ARCHITECTURE.md` and `docs/DATA_MODEL.md` name the lapsed reporting cycle in
+  the lists that stopped at three response gap kinds, and `docs/ARCHITECTURE.md` no longer says
+  this build opens schema versions 1 to 6. `docs/FEDRAMP_2026_MAPPING.md` says how not to read
+  a lapsed planned response or reporting cycle, and `examples/ci/README.md` no longer says no
+  pre-release carries ADR 0017.
 
 ## 0.5.0a0 - 2026-11-14
 

@@ -7,9 +7,9 @@
 
 **A local-first evidence compiler for FedRAMP® 20x Vulnerability Detection and Response (VDR).**
 
-ComplyRoll turns scanner observations, validation runs, and operational evidence into traceable
-vulnerability cases, class-aware response clocks, and official-format FedRAMP reports that a
-provider can publish and an independent assessor can recompute.
+ComplyRoll turns scanner observations and the operational evidence a provider declares into
+traceable vulnerability cases, class-aware response clocks, and official-format FedRAMP reports
+that a provider can publish and an independent assessor can recompute.
 
 ComplyRoll is pre-alpha. It does not produce a FedRAMP submission package and must not be
 represented as FedRAMP approved.
@@ -52,7 +52,8 @@ cmp report.json report-from-history.json && cmp report.md report-from-history.md
 
 The report includes internal resource identifiers and provider rationale, so redact it before
 sharing with an agency. [`examples/README.md`][examples] continues from here with the other two
-reports, SARIF, KEV, coverage and coverage gaps, HDF, failed imports, and the Python API.
+reports, SARIF, KEV, coverage and coverage gaps, HDF, failed imports, remediations that did not
+hold, planned reductions that passed, the reporting clocks, and the Python API.
 
 ## What it does
 
@@ -68,7 +69,7 @@ reports, SARIF, KEV, coverage and coverage gaps, HDF, failed imports, and the Py
 | `--record-failed-imports` | Records an artifact that cannot be parsed or holds no usable content, or a failed scanner invocation, as a vulnerability case of its own (`VDR-CSO-FAV`), and exits 3 |
 | `--record-coverage-gaps`, `complyroll cases coverage` | Record coverage windows that closed with no verification as vulnerability cases (`VDR-CSO-FAV`), on a report run or into a store, and exit 3 |
 | `--record-change-gaps`, `complyroll cases changes` | Record change windows that closed with no verification as vulnerability cases (`VDR-CSO-FAV`), one per change, on a report run or into a store, and exit 3 |
-| `complyroll cases response-gaps` | Records a remediation a later scan contradicts and a planned reduction that passed unrecorded, which every report also warns about, and a case whose detection time was not attested in time, as system observations (`VDR-CSO-FAV`) in a store; each reaches the next report from the store that compiles (one refuses while a record lacks a detection time) and becomes a case at the next `cases correlate`. Exits 3 when it records one, 0 when it records none, a rerun included |
+| `complyroll cases response-gaps` | Records a remediation a later scan contradicts and a planned reduction that passed unrecorded, which every report also warns about, a case whose detection time was not attested in time, and with `--reporting FILE` each reporting cycle that fell due with no delivery declared, as system observations (`VDR-CSO-FAV`) in a store; each reaches the next report from the store that compiles (one refuses while a record lacks a detection time) and becomes a case at the next `cases correlate`. Exits 3 when it records one, 0 when it records none, a rerun included |
 | `complyroll ingest`, `cases`, and `report --db` | Record the same work as append-only history and rebuild each report from it, byte-identical to the stateless report |
 | `complyroll changes record` | Records each declared change in a store as history, for `report --db`, `changes pending --db`, and `cases changes` to read back |
 | `complyroll store verify --db STORE` | Audits an event store's bytes and its domain, and exits non-zero on any fault |
@@ -88,6 +89,9 @@ What a result does not mean:
   refused.
 - A current reporting clock measures the delivery the operator declares, not the report's content
   or who received it. A provider that passes no reporting log is not measured.
+- A response gap is a record about the response process: a remediation a later scan contradicts,
+  or a step that passed its time unrecorded. ComplyRoll never changes a case's disposition
+  because of one.
 - A scanner pass may support a Key Security Indicator (KSI). It does not prove the complete KSI.
 
 ## Status
@@ -97,14 +101,17 @@ What a result does not mean:
 | 0 | Harden stigroll ingestion and provenance | Complete |
 | 1 | Build VDR cases, policy clocks, and VER exports | Complete |
 | 2 | Add automation, coverage, and change integration | Complete |
-| 3 | Add response-process cases, KSI validation, and SDR evidence | Not started |
+| 3 | Add response-process cases, KSI validation, and SDR evidence | In progress |
 | 4 | Integrate trust-center and ongoing certification workflows | Not started |
 
 Phase 2 closed on its exit criteria, with three deliverables moved on as a recorded scope change.
-Not yet built, among others: failures in the response process as cases, a cloud, container, or
-CSPM adapter, HTML report output, SPDX input, and KSI and SDR evidence.
-[`docs/BUILD_PLAN.md`][build-plan] has the full list. `main` can be ahead of the PyPI pre-release,
-and [`CHANGELOG.md`][changelog] says what is unreleased.
+Phase 3 has its first slice: failures in the response process recorded as cases
+([ADR 0019][adr-0019]) and the two reporting clocks ([ADR 0020][adr-0020]). Not yet built in it,
+among others: a cloud, container, or CSPM adapter, validation definitions and runs, and KSI and
+SDR evidence. HTML report output and SPDX input are not built either.
+[`docs/BUILD_PLAN.md`][build-plan] has the full list.
+`main` can be ahead of the PyPI pre-release, and [`CHANGELOG.md`][changelog] says what is
+unreleased.
 
 ## Design rules
 
@@ -185,6 +192,8 @@ Program Management Office.
 [pypi]: https://pypi.org/project/complyroll/
 [ci]: https://github.com/ComplyRoll/ComplyRoll/actions/workflows/ci.yml
 [adr-0008]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/decisions/0008-persisted-history-and-event-sourced-rebuild.md
+[adr-0019]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/decisions/0019-response-process-failures.md
+[adr-0020]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/decisions/0020-reporting-recurrence-clocks.md
 [agents]: https://github.com/ComplyRoll/ComplyRoll/blob/main/AGENTS.md
 [architecture]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/ARCHITECTURE.md
 [build-plan]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/BUILD_PLAN.md

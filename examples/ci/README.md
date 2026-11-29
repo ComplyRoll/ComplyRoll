@@ -212,9 +212,9 @@ requests, recomputing no clock.
 ## The install pin
 
 The workflow installs ComplyRoll from a pinned commit on `main` that carries the exit behavior the
-gate reads. No published pre-release carries ADR 0017 yet. Once one does, switch the install step
-to an exact version in pip's hash-checking mode, with `--require-hashes` and a requirements file
-that pins ComplyRoll and its dependencies by hash.
+gate reads. The 0.5.0a0 pre-release carries ADR 0017 too. To install from a release instead,
+switch the install step to an exact version in pip's hash-checking mode, with `--require-hashes`
+and a requirements file that pins ComplyRoll and its dependencies by hash.
 
 ## A non-blocking trial
 

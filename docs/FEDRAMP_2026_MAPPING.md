@@ -490,6 +490,10 @@ can publish them with authorization, logging, redaction, and availability contro
   case keeps its disposition until the operator re-evaluates it; the second records that a case
   had no detection time when its evaluation window closed, measured from when ComplyRoll first
   recorded its evidence, not from when the weakness was found.
+- Do not read a lapsed planned response or a lapsed reporting cycle as a weakness either. The
+  first records that a reduction the operator's own evaluation planned was not recorded by its
+  planned time; the second that the reporting log declares no delivery by the cycle's due
+  instant, which measures the log and not the report's content or who received it.
 
 ## Sources
 

@@ -126,6 +126,13 @@ The standard-library ingestion layer currently enforces:
   field repaired rather than refused, through `diagnostic_text`. ComplyRoll never fetches it and
   never writes it to the event store, and a report or a detection request records its SHA-256,
   size, and change count, never its bytes
+- For a reporting log supplied with `--reporting` (ADR 0020), 1 MiB maximum
+  (`MAX_REPORTING_BYTES`), at most 10,000 deliveries per rule (`MAX_REPORTING_DELIVERIES`), and
+  16 levels of JSON nesting. The log is untrusted input, read through the same bounded reader as
+  an artifact, and unknown keys are refused at every level. ComplyRoll never fetches it and never
+  writes it to the event store. A report records its name, SHA-256, and size, and each delivery's
+  `reference` as the operator wrote it; a reporting lapse recorded by `cases response-gaps`
+  carries the log's SHA-256 and neither its name nor a reference
 - The inventory is validated field by field before any value is used. Unknown keys are refused at
   every level, and every field is type-checked before any pattern runs. Identity text takes the
   adapters' rule and is refused, never repaired: over 512 characters, or holding a control,
@@ -264,8 +271,8 @@ those three match, and a test pins it.
 - Event payload and metadata JSON are bounded, structurally validated, and serialized canonically.
 - `payload_sha256` covers the canonical payload bytes only and is verified on every read. The
   metadata, event type, stream identifier, version, and timestamps are not yet covered by a
-  digest; a full-envelope digest with a per-store hash chain is planned for the next schema
-  version.
+  digest; a full-envelope digest with a per-store hash chain is planned for a later schema
+  version, and no version through 9 adds it.
 - SQLite triggers reject application-level updates and deletes from event history, and opening a
   store verifies that the expected tables, indexes, and triggers are still present. A schema
   object the store never created, such as an added trigger, is not refused; an insert it aborts
@@ -454,6 +461,10 @@ A report compiled with `--changes` carries each change's `source.reference`, `ra
 `job`, and every resource a change names, and the request document from `changes pending` carries
 the `source.reference`, the `job`, and the resource names. Redact the changes block, its Markdown
 section, and the request the same way.
+
+A report compiled with `--reporting` carries the log's name and each delivery's `reference`, a
+ticket or document name the operator chose. Redact the reporting block and its Markdown section
+the same way.
 
 ## Authorization and trust-center publishing
 

@@ -1,6 +1,6 @@
 # ComplyRoll build plan
 
-Status date: **2026-09-20**
+Status date: **2026-11-28**
 
 ## Outcome
 
@@ -244,6 +244,10 @@ backlog. Each says so below.
 ## Phase 3: KSI validation and Security Decision Record evidence
 
 Target: 4 to 6 weeks
+
+**Status: In progress, 2026-11-28** (started 2026-11-26). The first two deliverables below, the
+carried response-process item and its reporting lapse line, read Delivered or Met (ADR 0019 and
+ADR 0020). The other nine are not started, and no exit criterion below is met.
 
 ### Deliverables
 

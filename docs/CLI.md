@@ -101,6 +101,9 @@ Every clock flag (`--as-of`, `--from`, `--to`, `--detected-at`) takes at most 64
 whole-minute UTC offset and an instant in the years 1970 through 9000 UTC; anything else is
 `invalid_input`. The spec's `T24:00` reads as the next midnight on every interpreter.
 
+<details>
+<summary>How text output escapes control characters</summary>
+
 Text output escapes control characters: every line the `complyroll` and `stigroll` commands print
 that can carry input (diagnostics, status and summary lines, and argparse's usage error message),
 on stdout or stderr, spells a newline, carriage return, U+2028, U+2029, DEL and every other C0 or
@@ -112,6 +115,8 @@ it as a JSON `\u` escape, so the same document is written and the run does not e
 Documents are not lines and are not covered: a Markdown report file carries stored text as
 written, and `stigroll`'s Markdown and CSV roll-ups carry checklist text as their Markdown cell
 escapes and CSV formula neutralization leave it.
+
+</details>
 
 An event past one of the store's caps (1 MiB of JSON, 64 levels of nesting, or 100,000 values in
 its payload or its metadata) is a refusal, `event_too_large` with exit 1, and the run appends
@@ -167,6 +172,9 @@ A case is one CVE from one tool, across every image and package it affects. Inge
 format per tool per target: a Grype SARIF log and a Grype CycloneDX document of the same image
 carry different source types, so every CVE in them would count twice.
 
+<details>
+<summary>Reproducing the CycloneDX golden report on both paths, with the counts printed</summary>
+
 The fixtures reproduce `tests/golden/vdt-cyclonedx.json` and its Markdown twin byte for byte on
 both paths:
 
@@ -188,6 +196,8 @@ complyroll report vdt --db history.db --class C --package-uri https://example.te
 the observation of the subject, and both report commands warn `package_identity_weak` because
 one Grype component carries no purl. `cases correlate` creates six cases.
 
+</details>
+
 ## Coverage against an inventory
 
 `report vdt`, `report avi`, and `report historical` take `--inventory FILE` on both paths: a
@@ -201,6 +211,9 @@ exactly the bytes it produced before
 ([ADR 0015](decisions/0015-coverage-and-freshness.md)). The format and the block are described in
 [`DATA_MODEL.md`](DATA_MODEL.md), and what each status means in
 [`FEDRAMP_2026_MAPPING.md`](FEDRAMP_2026_MAPPING.md).
+
+<details>
+<summary>What stops a run with an inventory, its exit codes, and the drift warning</summary>
 
 `--inventory` alone never changes the exit code of a run that compiles: a stale or missing
 resource is evidence in the report, not a failure. These stop the run, each with one ERROR line
@@ -225,6 +238,8 @@ An entry whose `driftLikely` is `"unknown"` carries `VDR-TFR-PDD`, the shorter d
 raises WARNING `drift_likelihood_unknown` once per entry. The warning goes to standard error and
 into the report's diagnostics, located at the inventory name and the entry's pair.
 
+</details>
+
 ### Coverage gaps as cases
 
 With `--record-coverage-gaps` as well, each window in the block, a coverage clock's due date that
@@ -238,6 +253,9 @@ detected after `--to` is left out of the official VDT with INFO `excluded_by_per
 counts for exit 3. A gap records that ComplyRoll found no verification inside the window. It is not
 a finding that the resource has a vulnerability.
 
+<details>
+<summary>The two errors that refuse the coverage gap flag</summary>
+
 The flag is refused, with exit 1 and nothing written, without `--inventory` and beside `--db`.
 The `--db` conflict is checked first:
 
@@ -245,6 +263,11 @@ The `--db` conflict is checked first:
 error: invalid_option: report vdt --record-coverage-gaps needs --inventory: a coverage gap is a window of an inventory entry's clock
 error: invalid_option: report vdt takes either --db or --record-coverage-gaps, never both
 ```
+
+</details>
+
+<details>
+<summary>The keys, columns and sentence a gap-aware coverage run adds</summary>
 
 A run that can record a gap is gap-aware. Its block adds two keys to every window: `recorded`,
 true when a gap record carries the window, and `trackingId`, that record's tracking id or null.
@@ -259,6 +282,11 @@ a coverage stream, which `cases coverage` records, and the run has `--inventory`
 writes the windows exactly as before. When no attestation was needed, the Markdown Detection time
 attestation section ends its sentence with "or, for a coverage gap, from the instant its coverage
 window closed. No attestation was needed."
+
+</details>
+
+<details>
+<summary>How an evaluation closes a coverage gap and the errors it can meet</summary>
 
 An evaluation closes a gap as it closes any record, matched on all three keys. The context key is
 `<rule>:job:<job>` when the entry names a job, else `<rule>:resource:<type>:<id>`, which a sample
@@ -277,6 +305,8 @@ matches a single gap is refused as `evaluation_context_key_required` too, and th
 naming each key to add. An evaluation completed before the window closed is refused as
 `evaluation_before_detection`, with the remedy "a coverage gap is detected when its window closed,
 so evaluate it at or after that instant, or correct completedAt".
+
+</details>
 
 ### Coverage gaps in a store
 
@@ -311,6 +341,9 @@ complyroll changes pending tests/fixtures/codeql-repo.sarif tests/fixtures/clean
   --class C --as-of 2026-09-03T12:00:00Z -o request.json
 ```
 
+<details>
+<summary>When changes pending exits and the errors that stop a change run</summary>
+
 `--changes` alone never changes the exit code of a report that compiles, and `changes pending`
 exits 0 whether or not anything is waiting, so read `summary.pending`. With
 `--record-failed-imports` a mintable failure is noted on standard error and the run continues, and
@@ -328,6 +361,11 @@ standard error, exit 1, and nothing written:
 - A pinned rules dataset without `VDR-CSO-DAC` is `change_rule_unavailable`.
 - Naming the change file as `-o` or `--markdown` is `invalid_option`, refused as an input overwrite,
   and a symbolic-link output is `output_is_symlink`.
+
+</details>
+
+<details>
+<summary>How changes record keeps changes in a store and how reports read them back</summary>
 
 `changes record --db STORE --changes FILE` appends each change the store lacks as its own stream,
 in one transaction, so a refusal writes nothing. `--as-of` defaults to the current second and is
@@ -347,7 +385,12 @@ without `VDR-CSO-DAC` refuses a store holding changes too, in a message that say
 recorded changes. A store holding none reads no rule, so `changes pending --db` still writes its
 empty request, with `force` null, and exits 0.
 
+</details>
+
 ### Writing a change file from git
+
+<details>
+<summary>A worked example that writes a change file from git log</summary>
 
 `--changes` reads ComplyRoll's own `complyroll.changes` document, described in
 [`DATA_MODEL.md`](DATA_MODEL.md); there is no git adapter. This worked example, which needs `jq`,
@@ -378,6 +421,8 @@ It is an example to adapt, not a parser. It calls every commit a modification, s
 window, and takes the subject line as the rationale, so a commit it should not count is yours to
 filter. ComplyRoll refuses a file that breaks the contract; the only text it cleans is `rationale`.
 
+</details>
+
 ### Change gaps as cases
 
 With `--record-change-gaps` as well, each obligation row whose window closed, a `lapsed` row or a
@@ -392,6 +437,9 @@ outputs and exits 3. A gap detected after `--to` is left out of the official VDT
 verification between the change and the window close. It is not a finding that the resource has a
 vulnerability.
 
+<details>
+<summary>The two errors that refuse the change gap flag</summary>
+
 The flag is refused, with exit 1 and nothing written, without `--changes` and beside `--db`. The
 `--db` conflict is checked first, and beside `--changes` as well it names both:
 
@@ -399,6 +447,11 @@ The flag is refused, with exit 1 and nothing written, without `--changes` and be
 error: invalid_option: report vdt --record-change-gaps needs --changes: a change gap is the closed window of a declared change
 error: invalid_option: report vdt takes either --db or --record-change-gaps, never both
 ```
+
+</details>
+
+<details>
+<summary>The keys, columns and sentences a change-gap-aware run adds</summary>
 
 A run that can record a change gap is change-gap-aware. Its block adds two keys to every
 obligation row: `recorded`, true when a gap record carries the window and null when no window
@@ -416,6 +469,11 @@ stored gap carries reads `recorded` false. Every other run writes the block exac
 When no attestation was needed, the Markdown Detection time attestation sentence names "for a
 change detection gap, from the instant its change window closed".
 
+</details>
+
+<details>
+<summary>How an evaluation closes a change gap and the errors it can meet</summary>
+
 An evaluation closes a change gap as it closes any record, matched on all three keys. Build the
 context key from the change id, or read it from the last column of `cases list`:
 
@@ -432,6 +490,8 @@ before the window closed is refused as `evaluation_before_detection`, with the r
 detection gap is detected when its window closed, so evaluate it at or after that instant, or
 correct completedAt". `cases attest-detection --case` on a change gap case warns
 `attestation_not_applicable`, and `--all-missing` never selects one.
+
+</details>
 
 ### Change gaps in a store
 
@@ -469,6 +529,9 @@ does not move it. Only a disposition that resolves to `remediated` counts, `clos
 `closedDisposition` `remediated` among them. Re-evaluate the record: the warning goes when its
 disposition changes to one that does not resolve to `remediated`.
 
+<details>
+<summary>When a lapsed planned reduction warns and what clears the warning</summary>
+
 Every report also warns `planned_reduction_lapsed` once per record whose own planned reduction
 passed unrecorded (ADR 0019, section of 2026-11-27): the record is ARTIFACT-origin (a system
 record never warns), its evaluation states a `projectedNextReduction` whose `estimatedAt` is
@@ -483,6 +546,8 @@ records the reduction inside the window, resolves the record to `remediated`, `f
 or `false_positive`, or states a new plan that is not itself overdue and unmet; a new plan is
 read on its own terms. Closing the record as `partially_mitigated` or `accepted` keeps the
 warning.
+
+</details>
 
 In a store, `cases response-gaps` records those failures, and one more, as `VDR-CSO-FAV` system
 records: a remediation that did not hold, one record per resource that came back; a case whose
@@ -499,6 +564,9 @@ reads it against its own run with one of four INFO notes, each located at
 | `response_gap_contradicted` | The store holds a response gap the run cannot rebuild from its own record, and the store holds evidence against it | Dispose the case as a false positive only when the note advises it, which it does when no other gap of the case still stands |
 | `response_gap_unmatched` | The store holds a response gap the run cannot rebuild, with nothing against it, so the evidence or the report's class or calendar zone may differ from the run that recorded it | Check the report's `--class` and calendar zone against the `cases response-gaps` run; no disposition answers this note |
 | `response_gap_earlier_detection` | The store holds a remediation recurrence the run finds detected earlier than its record says, from a scan ingested after it was recorded | Nothing to record: the first record stands, and the note names the earlier instant |
+
+<details>
+<summary>How a report reads a recorded response gap, and how an evaluation closes one</summary>
 
 A recorded gap the run rebuilds from its own record writes no note, so attesting a case after its
 lapse was recorded, or re-evaluating a case after its recurrence was recorded, leaves the report
@@ -536,6 +604,8 @@ detected when its evaluation window closed" or "a lapsed planned response is det
 planned time passed", each ending "so evaluate it at or after that instant, or correct
 completedAt".
 
+</details>
+
 ## Reporting clocks
 
 `report vdt`, `report avi`, and `report historical` take `--reporting FILE` on both paths: a
@@ -550,6 +620,9 @@ changes keeps the carve-out the change block's input has (ADR 0018). Each report
 reporting cycle that lapsed, and the deliveries after `--as-of`. A run without the flag produces
 exactly the bytes it produced before ([ADR 0020](decisions/0020-reporting-recurrence-clocks.md)).
 The log and the block are described in [`DATA_MODEL.md`](DATA_MODEL.md).
+
+<details>
+<summary>Example reporting warnings, what raises them, and the errors that stop a run</summary>
 
 ```text
 warning: reporting_cycle_lapsed: the MUST VER-TFR-MHR reporting cycle that runs from the delivery at 2026-06-25T16:00:00Z fell due at 2026-07-25T16:00:00Z, and the log states no delivery of it by the run's as-of 2026-08-21T12:00:00Z [test-reporting-lapsed VER-TFR-MHR]
@@ -572,6 +645,8 @@ and nothing written:
   this option existed; only a run given `--reporting` requires them and looks up their deadlines.
 - Naming the log as `-o` or `--markdown` is `invalid_option`, refused as an input overwrite.
 
+</details>
+
 A clock measures the operator's declared delivery only. ComplyRoll does not see a delivery, its
 content or its recipients. Only an open lapsed cycle raises the warning; a cycle that lapsed and
 was then delivered is published in the block and the Markdown table and raises none. No report
@@ -591,6 +666,9 @@ notes:
 | `response_gap_contradicted` | A recorded lapse the run derives no window for, while the log given to this run declares a delivery of that rule inside the record's own cycle; the note names the earliest and gives no advice, since the store holds no record of the log | `reporting-lapse <rule id> <anchor instant> <due instant>` |
 | `response_gap_unmatched` | A recorded lapse the run derives no window for, with no such delivery, so the log, class or calendar zone may differ from the run that recorded it | `reporting-lapse <rule id> <anchor instant> <due instant>` |
 
+<details>
+<summary>How a report reads a recorded reporting lapse and the other response gap notes</summary>
+
 A recorded lapse whose due instant is at or after the run's `--as-of` gets no divergence note;
 the report still reads it as any other record. A report given no log has no block: it reads a
 recorded lapse as it reads every observation, publishes it when its selection holds it, and writes
@@ -598,6 +676,8 @@ no reporting note, and the case exists once `cases correlate` runs. A recorded l
 gap stream, so in a store whose only response gap it is, every report, given a log or not, also
 writes the other response gap notes above for any older kind the run derives and no record
 carries, as Kyle ruled on 2026-11-28 (ADR 0020, section of 2026-11-28, Decision 14).
+
+</details>
 
 ## The cases subcommands
 
@@ -618,6 +698,9 @@ complyroll cases list --db STORE
 complyroll cases history TRACKING_ID --db STORE
 ```
 
+<details>
+<summary>What cases list prints and what it does not check</summary>
+
 `cases list` prints one row per case. Once the store holds a coverage gap, change detection gap,
 remediation recurrence, lapsed attestation, lapsed planned response, or lapsed reporting cycle
 case it adds a last column, `CONTEXT KEY`, with that
@@ -631,6 +714,11 @@ exits 0 and prints a case whose artifact, failure, coverage, change gap or respo
 attest-detection` reads an artifact stream only when a case it attests carries an evaluation, so
 it can attest on a store whose artifact streams are damaged; `store verify` and every report from
 the store still refuse it.
+
+</details>
+
+<details>
+<summary>When cases evaluate refuses a file over a tracking id collision</summary>
 
 `cases evaluate` refuses a file with exit 1 and appends nothing when the store it would leave holds
 two records a report publishes under one tracking id. It prints one `evaluation_unmatched` line
@@ -646,6 +734,11 @@ collision the store already holds: every run is then refused unless it moves a c
 id, as an entry stating another `trackingId` for it does (ADR 0008 amendments 2026-11-03 and
 2026-11-14, fourth).
 
+</details>
+
+<details>
+<summary>How cases coverage records gaps, with sample output</summary>
+
 `cases coverage` derives the coverage windows from the store's evidence exactly as `report --db
 --inventory` does, and appends one `coverage/<fingerprint>` stream per window it has not
 recorded: a `coverage.recorded` event and the gap's system observation. It prints one line per
@@ -655,6 +748,11 @@ gap, first those it recorded and then those already recorded, each in window ord
 obs-93163dadcffc2fa5e3efd858b439b2be6c792975a029a95596b26b92be6fd56c: recorded VDR-TFR-MVX window for host:lab-rhel-01 closed 2026-07-04T00:00:00Z
 recorded 9 coverage gap(s), skipped 0 already-recorded coverage gap(s)
 ```
+
+</details>
+
+<details>
+<summary>Exit code, schema mark and refusals of cases coverage</summary>
 
 It exits 3 when it recorded a gap and 0 when every gap was already recorded, so a rerun appends
 nothing. A gap recorded once keeps its first payload, even when the inventory has changed since.
@@ -676,7 +774,12 @@ run with exit 1 and append nothing:
 | A store that does not exist | `store_missing`; no store is created |
 | A coverage stream that is not whole, or holds an event no coverage stream carries | `history_invalid` |
 
+</details>
+
 `--db`, `--class`, and `--as-of` are required, so leaving one out is a usage error with exit 2.
+
+<details>
+<summary>How cases changes records change gaps, with sample output</summary>
 
 `cases changes` derives the change windows from the store's recorded changes and evidence exactly
 as `report --db --inventory` does, and appends one `changegap/<fingerprint>` stream per closed
@@ -689,6 +792,11 @@ obs-228b7afeb4f5bb07934d17ec6f1693fd88825b96c48ad71deea3fe38db99fee1: recorded V
 obs-7293ce227cc7c7c514fe1d4af13ae7418b291b86e48ac3eb1d73c7ace04eac25: recorded VDR-CSO-DAC window for file:src/ui/render.js after change CHG-2003 closed 2026-09-01T01:00:00Z
 recorded 2 change gap(s), skipped 0 already-recorded change gap(s)
 ```
+
+</details>
+
+<details>
+<summary>Exit code, schema mark and refusals of cases changes</summary>
 
 It exits 3 when it recorded a gap and 0 otherwise, so a rerun, which prints `already_recorded`
 lines, appends nothing. A store that holds no change exits 0, appends nothing, and marks no
@@ -711,6 +819,11 @@ with exit 1 and append nothing:
 | An unknown `--calendar-tz` | `invalid_option` |
 | A rules dataset without `VDR-CSO-DAC`, on a store that holds a change | `change_rule_unavailable` |
 | A change or change gap stream that is not whole, or holds an event its kind does not carry | `history_invalid` |
+
+</details>
+
+<details>
+<summary>How cases response-gaps derives each kind of gap, with sample output</summary>
 
 `cases response-gaps` derives the response gaps from the store exactly as a report from the store
 reads them, recurrences first, then lapsed attestations, then lapsed planned responses, and, with
@@ -781,6 +894,11 @@ obs-c1e2ed57b0ce65013676d0bc99d2767444281e612cecff791d2ad00165d735f0: recorded V
 recorded 2 response gap(s), skipped 0 already-recorded response gap(s)
 ```
 
+</details>
+
+<details>
+<summary>Exit codes, schema marks and refusals of cases response-gaps</summary>
+
 It exits 3 when it recorded one and 0 otherwise, so a rerun appends nothing. A store with nothing
 to record exits 0 and marks no schema. Each head needs a least schema: `response_gap.recorded` 7,
 `response_gap.plan_lapsed` 8 and `response_gap.reporting_lapsed` 9. An append raises the store's
@@ -802,6 +920,8 @@ until `cases correlate` runs. These stop the run with exit 1 and append nothing:
 | A second `--reporting` | `invalid_option`: `cases response-gaps takes one --reporting file, not 2` |
 | A reporting log the reader refuses, or one that cannot be read | `invalid_input` |
 | A rules dataset without either reporting rule, on a run given `--reporting` | `reporting_rule_unavailable` |
+
+</details>
 
 `--db`, `--class`, and `--as-of` are required, so leaving one out is a usage error with exit 2.
 

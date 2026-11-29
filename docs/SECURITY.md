@@ -185,6 +185,9 @@ Compatibility CSV output neutralizes formula-leading cells, and Markdown table o
 HTML, delimiters, and embedded line breaks. Markdown link and image syntax is not yet neutralized;
 treat rendered roll-ups from untrusted checklists accordingly.
 
+<details>
+<summary>How the SARIF adapter refuses identity input and degrades evidence</summary>
+
 The SARIF adapter refuses identity and degrades evidence (ADR 0011 Decision 10). An identity
 input that carries a control, format, surrogate, or line-separator code point, or that exceeds
 its cap, fails the artifact, while titles, messages, tags, and metadata values are sanitized and
@@ -205,6 +208,11 @@ could overflow on them; a region line or column above 2**31 - 1 is absent, so a 
 short. A very large CodeQL log can exceed the 500,000 JSON value bound while staying under 32 MiB;
 it fails closed with a message that names the bound, and raising it is the caller's decision.
 
+</details>
+
+<details>
+<summary>How the HDF adapter treats identity inputs, evidence and unread paths</summary>
+
 The HDF adapter follows the same rule (ADR 0013 Decision 10). Every control id, every profile
 name, and `platform.target_id` is an identity input: over 512 characters, or carrying a control,
 format, surrogate, or line-separator code point, it is refused whole and the artifact yields no
@@ -213,6 +221,11 @@ and attestation texts are evidence, sanitized and cut at the shared caps with th
 named. The adapter opens no path and fetches nothing: `depends` entries, profile `url` values,
 and `source_location` paths are never read. A `backtrace` or an `exception` never reaches a
 shell or an evaluator; an exception is recorded only as the text of a failure message.
+
+</details>
+
+<details>
+<summary>How the CycloneDX adapter treats identity inputs, purls, VEX and URLs</summary>
 
 The CycloneDX adapter follows the same rule (ADR 0016). The tool names, every vulnerability id, and
 every composed scope and package resource id are identity inputs: over 512 characters, or carrying a
@@ -231,6 +244,11 @@ no other document is joined. A standalone VEX document is refused, and an embedd
 recorded as metadata that never changes a disposition, so a supplier's statement cannot close a
 case, and a judged record never counts toward verifying coverage. Component names, versions,
 descriptions, and analysis details are evidence, sanitized and cut at the shared caps.
+
+</details>
+
+<details>
+<summary>How a recorded detection failure is sanitized, capped and told apart from scanner output</summary>
 
 A detection process failure (ADR 0014) is built from a reading that already failed, so everything it
 records is treated as hostile. The file name and every diagnostic message and location pass
@@ -251,6 +269,8 @@ defense in depth. The guarantee is worded for what it delivers: a reader identif
 by `detectedAtSource` `system`, resource type `artifact`, and membership in `detectionFailures`. A
 SARIF driver named `complyroll` yields an artifact record with source type `sarif` that none of
 those three match, and a test pins it.
+
+</details>
 
 ## Evidence integrity
 

@@ -50,12 +50,17 @@ A calculated deadline is a derived value with explicit inputs and policy provena
 An absent structured timeframe is represented as unavailable, not inferred from rule prose. A
 192-day acceptance deadline is an escalation threshold and never an automatic acceptance event.
 
+<details>
+<summary>How the KEV deadline is anchored and why it ignores the calendar timezone</summary>
+
 `VDR-TFR-KEV` is the one selected rule whose deadline is not a duration at all, so its row
 publishes `"timeframe": null` and the anchor `catalog`: `start_at` is the date the CISA catalog
 added the entry, at 00:00:00Z, and `due_at` is the end of the catalog's published due date in
 UTC, which is the midnight that begins the following day. Neither instant reads the configured
 calendar timezone, because one global catalog has to mean the same instant in every report that
 cites it.
+
+</details>
 
 ## CISA KEV enrichment
 
@@ -76,10 +81,15 @@ catalog entry dated on or before the UTC date of `--as-of`:
 | `status` | `remediated`, `falsePositive`, `accepted`, `pastDue`, or `open` |
 | `entries` | Every matched entry, with `cveId`, `dateAdded`, `dueDate`, and the two optional catalog flags |
 
+<details>
+<summary>How KEV status is picked and which field the past-due counts read</summary>
+
 `status` is the first of those that applies, in that order, so a satisfied record reports how it
 was satisfied and an accepted record reports `accepted` even when `pastDue` is true. Counts of
 records past a KEV due date read `pastDue` and never `status`, so an accepted record that missed
 its date is counted.
+
+</details>
 
 The report-level `x-complyroll` gains `kevSource`, which identifies the catalog the run read:
 
@@ -117,6 +127,9 @@ The observation uses the SYSTEM identity recipe of the ADR 0002 amendment, with 
 | `context_key` | `sha256:<digest>` of the failed artifact |
 | `observed_at` | The failed invocation's declared clock, else the instant ComplyRoll saw the failure |
 
+<details>
+<summary>The fixed fields and metadata keys of a detection failure observation</summary>
+
 The other fields are fixed: disposition open, source severity unknown, no source identifiers,
 `evidence_ids` holding `sha256:<digest>`, `ingested_at` from the failed reading, and the title
 `source artifact sha256:<digest> did not yield complete detection results (VDR-CSO-FAV)`. The
@@ -132,6 +145,11 @@ at one instant has one id however it was named or read:
 | `failure.codes` | The sorted diagnostic codes that decided the class, from a closed vocabulary |
 | `failure.clock` | `invocation` when the scanner declared the failed run's clock, else `as-of` |
 | `failure.rule` | `VDR-CSO-FAV` |
+
+</details>
+
+<details>
+<summary>What failures add to a report, including the detectionFailures fields</summary>
 
 Correlation groups by source type, record id, and context key, as it does every observation, so
 each failing digest is one case. Each report built from a record set that holds a system observation
@@ -151,6 +169,11 @@ gains three things, and a record set without one renders exactly as before:
 | `failureClass`, `failureCodes`, `clock` | The metadata values above |
 | `observedAt` | The system observation's `observed_at` |
 | `trackingId` | The effective tracking id of the record that holds the observation |
+
+</details>
+
+<details>
+<summary>How a failure is stored in the event log, and how a hold works</summary>
 
 On the persisted path a failure is recorded on its own stream,
 `failure/<sha256>/<parser_name>/<parser_version>`, named for the failed reading. The stream holds
@@ -182,6 +205,8 @@ first among those no reading supersedes, and names each of the other streams no 
 supersedes with INFO `failure_held`. A store that holds a failure stream is schema version 2,
 and version 3 once it holds a hold (see ARCHITECTURE.md, Storage direction); a store that never
 records one stays at version 1.
+
+</details>
 
 ## Information resource inventory and coverage
 
@@ -215,6 +240,9 @@ The document is ComplyRoll-native JSON, `examples/inventory.json` is a worked ex
 | `aliases` | Optional array of `resourceType` and `resourceId` pairs that also name the entry |
 | `verifications` | Optional, non-machine only: attestations, each an `at` and a `reference` |
 
+<details>
+<summary>What the inventory reader refuses, and how entries are sorted and identified</summary>
+
 The reader refuses and never repairs:
 
 - Unknown keys are refused at every level, and every field is type-checked before any pattern.
@@ -242,6 +270,8 @@ Entries sort by pair, aliases by pair, and verifications by instant, then refere
 order never reaches a report. The inventory's identity is the SHA-256 of its raw bytes, taken
 before a BOM is stripped.
 
+</details>
+
 ### The coverage block
 
 The report-level `x-complyroll` gains `coverage` on a run given an inventory, built from one
@@ -258,6 +288,9 @@ period selects from it, because coverage is measured at as-of:
 | `windows` | Every window that closed with no verification, by rule, subject, and close |
 | `unregistered` | Observed resources no entry names, each with its `observations` count |
 | `later` | Evidence observed after `asOf`, listed and never used |
+
+<details>
+<summary>Row fields for summary, resource, clock, and window entries in the coverage block</summary>
 
 A summary row also carries `ruleId` and `force`, and counts distinct clocks, so a sample group's
 clock counts once. A resource row:
@@ -294,6 +327,11 @@ and the `resourceType` and `resourceId` it named, so a match through an alias sh
 `observationId` and `disposition` for an observation, or `reference` for an attestation. What
 each status means is in `docs/FEDRAMP_2026_MAPPING.md`, under Coverage and freshness.
 
+</details>
+
+<details>
+<summary>The Markdown Coverage section and the parity test that checks it</summary>
+
 The Markdown twin gains a `## Coverage` section after Inputs. It names the inventory, its digest,
 as-of, and the rules dataset commit, prints the basis, and then has eight subsections: Coverage
 by rule, Resources, Clocks, Windows, Unregistered resources, Untimed evidence, Evidence after
@@ -301,6 +339,8 @@ decommissioning, and Evidence after as-of. A missing clock with untimed evidence
 beside the status, so a checklist-only host never reads as unexamined. The parity test checks
 that the twin states every summary row, resource, clock, window, unregistered resource, and
 listed piece of evidence the JSON block carries.
+
+</details>
 
 ### Coverage gaps
 
@@ -337,6 +377,9 @@ keys, and none of them moves the id:
 | `coverage.job` | The entry's `job`, or empty text when it names none or the clock is a group's |
 | `coverage.basis` | The block's fixed basis text |
 
+<details>
+<summary>How coverage gap cases correlate and render, and the two window keys</summary>
+
 Correlation groups by source type, record id, and context key, so a gap case is one rule and one
 job, or one rule and one resource. The window's `contextKey` in the block names the clock, while
 the gap's context key names the case, and no report prints the latter. A gap record renders as a
@@ -350,6 +393,11 @@ the block, and the Markdown Windows table gains a column for each:
 |---|---|
 | `recorded` | True when a gap record of the run carries the window |
 | `trackingId` | That record's effective tracking id, else null |
+
+</details>
+
+<details>
+<summary>How a coverage gap is stored in the event log</summary>
 
 On the persisted path each gap is recorded on its own stream, `coverage/<fingerprint>`, named for
 the gap record's SYSTEM identity hash. The stream holds exactly two events: a `coverage.recorded`
@@ -368,6 +416,8 @@ heads. The head carries no tracking id and no stream id, because both are derive
 record at replay. A recorded stream is never rewritten, so after an edited inventory the stored
 `inventorySha256` stays the first run's. A store that holds a coverage stream is schema version
 4, and one that never records a gap stays at its version.
+
+</details>
 
 ## Declared changes and detection requests
 
@@ -395,6 +445,9 @@ store, as [Recorded changes](#recorded-changes) describes. Its fields:
 | `detectBy` | Optional instant, not before `occurredAt`; the provider's window for detection after this change |
 | `job` | Optional, the name rule; the detection process expected to reach the resources |
 
+<details>
+<summary>How the change reader refuses input and orders what it reads</summary>
+
 The reader refuses and never repairs, under the inventory's rules for identity text, names, and
 instants, with one exception: `rationale` passes through `diagnostic_text`, which removes control
 and invisible format characters other than tab and newline.
@@ -404,6 +457,8 @@ pair in a change, and `resourceType` `package` is refused, as the inventory refu
 read through the bounded reader at `MAX_CHANGES_BYTES` (8 MiB) and JSON depth 16. Changes sort by
 `occurredAt`, then `changeId`, and each change's resources by pair, so file order never reaches an
 output. The file's identity is the SHA-256 of its raw bytes, taken before a BOM is stripped.
+
+</details>
 
 ComplyRoll derives no significance and no window. Only a change that is `created`, or `modified`
 with `significant: true`, opens an obligation on each resource it names, and `detectBy` is the only
@@ -453,6 +508,9 @@ is not a compliance finding, and an obligation's row is evidence toward `KSI-CMT
 says the store holds recorded changes, and a store holding none is not refused: `changes pending
 --db` writes its empty request with `force` null.
 
+<details>
+<summary>How kevAtActivation is answered, and what its false value does not claim</summary>
+
 `kevAtActivation` answers only with `--kev`, on a `created` change of a machine-based entry whose
 row is `detected`. Every other row prints `null`. The answer comes from every artifact with a
 verification at the first satisfying instant, and a finding counts when it sits on the entry or,
@@ -466,6 +524,8 @@ where the verification is a CycloneDX scope observation, on a `package` in that 
 
 `false` is no claim that the resource carries no KEV. It says only that the findings those artifacts
 carried were not listed.
+
+</details>
 
 ### The detection request
 
@@ -502,6 +562,9 @@ file's contract is stored as the reader read it, plus the three that record wher
 | `changesSha256` | The SHA-256 of the file the change came from |
 | `recordedAt` | The instant it was recorded |
 
+<details>
+<summary>How recording changes stays idempotent, and how a store replay compares</summary>
+
 The change id is the idempotence key. Contract fields are compared as read, so a file spelling the
 same instant with another offset is `already_recorded`, and `changesName`, `changesSha256`, and
 `recordedAt` are provenance and never move idempotence, so a file that grows or is renamed
@@ -519,6 +582,8 @@ byte for byte but for the block's `input`, the Markdown intro line that is its t
 request's `input` (ADR 0008 amendment 2026-11-12), and `recordedAt` reaches no output. Recording a
 change turns on no coverage window key and no `coverage_gap_*` note: gap awareness follows a
 coverage stream, not the schema marker.
+
+</details>
 
 ### Change gaps
 
@@ -558,6 +623,9 @@ the change. The metadata always carries the same ten keys, and none of them move
 | `change.changesSha256`, `change.inventorySha256` | The change file and the inventory the row was read from |
 | `change.basis` | The block's fixed basis text |
 
+<details>
+<summary>How change gap cases correlate and render, and the two obligation row keys</summary>
+
 Correlation groups by source type, record id, and context key, so every closed window of one change
 is one case that lists every resource and observation id; a `job` does not move the key. A change
 id may hold `:` and spaces, so a reader splits the key at its first two colons only. A gap record
@@ -572,6 +640,11 @@ table gains a column for each. The request document never carries them:
 |---|---|
 | `recorded` | True when a gap record carries the window; null when no window closed; on the store path only, false for a closed window no stored gap carries |
 | `trackingId` | That record's effective tracking id, else null |
+
+</details>
+
+<details>
+<summary>How a change gap is stored in the event log</summary>
 
 On the persisted path each gap is recorded on its own stream, `changegap/<fingerprint>`, named for
 the gap record's SYSTEM identity hash. The stream holds exactly two events, written in one batch at
@@ -591,6 +664,8 @@ record it heads, and holds the head to the change it names: the store must hold 
 `change/` stream, recording the same occurrence, a `detectBy` equal to `windowClosedAt`, and the
 same change file digest. `store verify` checks the same. A store that holds a change gap stream is
 schema version 6, and one that never records a change gap stays at its version.
+
+</details>
 
 ## Response gaps
 
@@ -621,11 +696,16 @@ remediation and resource stands: a scan dated earlier and ingested later appends
 | `context_key` | `<correlation tracking id>:remediated:<remediation instant>:<episode>` |
 | `observed_at` | The earliest recurring detection on that resource, in UTC |
 
+<details>
+<summary>The episode counter in a recurrence context key, and its metadata</summary>
+
 The episode is the 1-based position of that remediated run among the case's remediated runs, so a
 second remediation that fails is a second case even at the same instant. Its metadata always
 carries `recurrence.caseTrackingId`, `recurrence.remediatedAt`, `recurrence.observationId` (the
 lowest id at a tie), and `recurrence.observationDetectedAt`, and its one evidence id is that
 observation's id.
+
+</details>
 
 A lapsed attestation is a case with linked evidence, no source timestamp on any link or on any
 current reading of it, and no attestation, found by a run whose `--as-of` is at or after the
@@ -643,6 +723,9 @@ instant is at or after the true detection. It is permanent once recorded.
 | `resource_type`, `resource_id` | `logical`, `case/<correlation tracking id>` |
 | `context_key` | `<correlation tracking id>` |
 | `observed_at` | The window close |
+
+<details>
+<summary>Metadata, stream, and head event of the recurrence and attestation records</summary>
 
 Its metadata always carries `attestation.caseTrackingId`, `attestation.firstSeenAt`,
 `attestation.windowClosedAt`, `attestation.rule` (`VER-TFR-EVU`), and `attestation.force`, and its
@@ -667,6 +750,8 @@ not a fault. A store that holds a response gap stream is schema version 7, 8 onc
 lapsed planned response, or 9 once it holds a lapsed reporting cycle (both below); one that never
 records a response gap stays at its version.
 
+</details>
+
 A lapsed planned response is a record whose current evaluation states a `projectedNextReduction`
 at planned time E to target R, found by a run whose `--as-of` is strictly after E, while its
 current rating is above R, no completed reduction to R or below is recorded from that evaluation's
@@ -687,6 +772,9 @@ met late or closed afterwards does not undo it.
 | `context_key` | `<correlation tracking id>:planned:<planned time>:<target rating>` |
 | `observed_at` | The planned time E, in UTC |
 
+<details>
+<summary>Planned time format, metadata, and stream head of a lapsed plan record</summary>
+
 The planned time is written as every response gap instant is, and the target as one digit from 1
 to 5. Its metadata always carries `plan.caseTrackingId`, `plan.estimatedAt` and
 `plan.targetRating`, never the current rating, and its one evidence id is `case:<tracking id>`.
@@ -706,6 +794,8 @@ A `response_gap.plan_lapsed` head needs a store marked at least schema version 8
 writes it raises a lower marker to 8 and leaves a higher one as it is, and a store that records
 only the two earlier kinds needs no more than 7.
 
+</details>
+
 A lapsed reporting cycle is a window of the reporting block below: a cycle of `VER-TFR-MHR` or
 `VER-TFR-MRH` that fell due with no delivery declared by then, whether a late delivery resumed it
 or it is still open (ADR 0020, section of 2026-11-28). Only `cases response-gaps --reporting FILE`
@@ -721,6 +811,9 @@ cycle records as a MUST one does, with its force in the metadata.
 | `resource_type`, `resource_id` | `logical`, `reporting/<rule id>` |
 | `context_key` | `<rule id>:cycle:<anchor instant>:<due instant>` |
 | `observed_at` | The due instant D, in UTC |
+
+<details>
+<summary>Metadata, stream head, and schema version 9 for a lapsed reporting cycle</summary>
 
 Its metadata always carries `reporting.rule`, `reporting.force`, `reporting.anchor` (`declared` or
 `delivery`), `reporting.anchorAt`, `reporting.dueAt` and `reporting.logSha256`, and its one
@@ -743,6 +836,8 @@ A `response_gap.reporting_lapsed` head needs a store marked schema version 9: th
 writes the first one raises the marker to 9 from whatever lower version it was at, writing every
 migration record in between. An append of an earlier kind never raises the marker past what its
 own head needs.
+
+</details>
 
 ## Reporting log and reporting clocks
 
@@ -795,6 +890,9 @@ bytes are unchanged. The block names the log (`log`: `name`, `sha256`, `sizeByte
 | `windows` | Every cycle that lapsed, in time order: `anchor`, `anchorAt`, `dueAt`, `reference`, and `resumedAt`, the delivery that closed it, null while it is still open |
 | `later` | Each delivery after as-of, `deliveredAt` and `reference`, listed and never used |
 
+<details>
+<summary>How reporting cycles anchor, and how lapsed cycles are warned about and recorded</summary>
+
 Each cycle anchors on the actual delivery that closed the one before, never on the missed due date
 (ADR 0007 Decision 6), so a long lapse is one window. A delivery exactly at its cycle's due instant
 is on time, and one exactly at as-of counts. A lapsed reporting cycle is a response process failure
@@ -806,6 +904,8 @@ A report from a store that holds a lapsed reporting cycle, given a log, is repor
 each window also carries `recorded` and `trackingId`, `true` and the tracking id of the record
 that carries it, or `false` and null. Every other run, the stateless path included, writes the
 windows without them.
+
+</details>
 
 ## Report extension (x-complyroll)
 
@@ -879,6 +979,9 @@ a directly built one holds the reader's rules:
 - `Verification`: `at` in UTC and `reference`, one operator-attested verification of a
   non-machine resource.
 
+<details>
+<summary>Resource types by source, and the planned inventory fields</summary>
+
 An alias is a `ResourceRef`, the type an observation's resource already uses, so an alias names
 exactly what an observation can carry. Observations carry `host` for the STIG sources and
 `image`, `file`, `logical`, or `scan` for SARIF (ADR 0011); `target` or `scan` for HDF (ADR
@@ -893,6 +996,8 @@ Planned fields not carried yet: `service_id` (cloud service or component members
 `boundary_status` (in, inherited, interconnected, customer-responsible, or unknown), and
 `reachability_context` (paths by which data or actions can reach the resource). The planned
 `drift_likelihood` shipped as `driftLikely`.
+
+</details>
 
 ### Observation
 
@@ -919,6 +1024,9 @@ detection time, so a case built from such an observation needs an explicit, attr
 detection-time attestation before it can be reported (ADR 0007 Decision 2: `--detected-at` on
 the stateless path, `cases attest-detection` on the persisted path).
 
+<details>
+<summary>How system observations take their identity, recipe by recipe</summary>
+
 System observations carry no artifact name or digest; they require `observed_at` (the detection
 window) and a non-blank `context_key` naming the producing validation or job. Their identity is
 SHA-256 over a JSON-encoded list of origin, source type, tool, parser name and version, record
@@ -932,6 +1040,11 @@ fifth and sixth, for response gaps (ADR 0019), key on the case they name, and th
 lapsed reporting cycle (ADR 0020), on its rule and cycle; see Response gaps above.
 Failure cases stay keyed on the digest.
 
+</details>
+
+<details>
+<summary>How a SARIF observation takes its identity</summary>
+
 A SARIF observation (ADR 0011) takes its identity from the literal source type `sarif`, the
 driver name as `source_tool`, the rule identifier resolved in the spec's order as
 `source_record_id`, the located resource (`image`, `file`, `logical`, or `scan`, with the scoped
@@ -942,6 +1055,11 @@ observation. The result's region, its message text, the producer's `fingerprints
 never identity. A line move, a reworded message, or a producer's own hashing scheme changes the
 log's bytes, so the observation id moves with the artifact digest, as it does for every
 artifact, while the resource and the tracking id are kept.
+
+</details>
+
+<details>
+<summary>How an HDF observation takes its identity</summary>
 
 An HDF observation (ADR 0013) takes its identity from the literal source type `hdf`, the source
 tool `inspec`, or `heimdall-tools` when `platform.name` is `Heimdall Tools`, the control `id` as
@@ -954,6 +1072,11 @@ identity. A profile patch or a renamed leaf under the same root changes the docu
 the observation id moves with the artifact digest, as it does for every artifact, while the
 tracking id is kept: its context key is the root profile name, and the version, `sha256`, and
 leaf name are not in it.
+
+</details>
+
+<details>
+<summary>How a CycloneDX observation takes its identity and locates a package</summary>
 
 A CycloneDX observation (ADR 0016) takes its identity from the literal source type `cyclonedx`, the
 tool named in `metadata.tools` as `source_tool` and as `context_key`, the vulnerability `id` as
@@ -976,6 +1099,8 @@ version `unaffected` (ADR 0016 Decision 9). Coverage reads only this observation
 document, and only a PASS one verifies. Versions, purls as written, bom-refs, the subject's tag and
 digest, and any embedded VEX analysis are recorded as metadata and are never identity, so an
 upgraded package keeps its resource and its case.
+
+</details>
 
 ### Phase 0 observation identity
 
@@ -1035,6 +1160,9 @@ Evaluation revisions append history. They never rewrite the original completed t
 Each is a `case.evaluated` event, and the fold keeps every one in order: a case's current
 evaluation is its latest. Durable history lives in the event log.
 
+<details>
+<summary>How completedAt is ordered against detection time, and the diagnostics</summary>
+
 `completedAt` is ordered against `detectedAt`. A report refuses a record whose evaluation completed
 strictly before a detection time that is the record's own (an artifact timestamp, an attestation,
 a recorded detection process failure, the window close of a coverage or change detection gap or
@@ -1048,6 +1176,8 @@ the WARNING. `cases attest-detection` checks only a detection time its own attes
 not ordered against detection, and `reducedAt` starts no clock. An `estimatedAt` starts none on
 its own record either, but once its plan lapses it is the detection time and the `VER-TFR-EVU`
 anchor of the lapsed planned response case (ADR 0019, section of 2026-11-27).
+
+</details>
 
 ### ResponseAction
 
@@ -1078,6 +1208,9 @@ Acceptance is a case state with an explicit rationale and continued monitoring. 
 silent age-based closure. ComplyRoll can flag the 192-day categorization requirement but cannot
 make the acceptance decision.
 
+<details>
+<summary>How accepted vulnerabilities are published, and the refusal without a rationale</summary>
+
 Implemented in `complyroll.reports`, and published by the accepted-vulnerability and historical
 reports since ADR 0010. An evaluation with `disposition: "accepted"`
 and a non-blank `acceptanceRationale` marks the case accepted, whether it arrives in an
@@ -1088,6 +1221,8 @@ publishes neither. The accepted-vulnerability and historical reports publish eac
 `acceptance_rationale_missing`, when an accepted record's evaluation carries no rationale. The
 acceptance instant is the evaluation's `completedAt`; the store's `recordedAt` never reaches a
 report.
+
+</details>
 
 ### ValidationDefinition and ValidationRun (planned)
 

@@ -15,6 +15,10 @@ All notable project changes will be documented here.
 - Documents only: the rest of the README follows the same layout. Status, Design rules, For
   independent assessors, Documentation, and Dependencies and data each keep a short lead in the
   open and fold the detail into a collapsed section. No sentence was removed.
+- Documents only: the six pages under `docs/`, `examples/README.md` and `examples/ci/README.md`
+  take the same layout, 100 collapsed sections in all. The change only adds `<details>` and
+  `<summary>` lines; no existing line moved or changed. Headings, the tables a section is read
+  for, and every security requirement stay in the open.
 
 ## 0.6.0a0 - 2026-11-28
 

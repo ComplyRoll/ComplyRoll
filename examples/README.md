@@ -48,12 +48,17 @@ detected by the period end, and one of its matched catalog entries was listed on
 date of the period end. Every exclusion is reported as an `excluded_by_period` diagnostic and
 counted in the document, so "nothing happened" is distinguishable from "nothing was compiled".
 
+<details>
+<summary>How output files are published and where the period rules are recorded</summary>
+
 Output files are written all-or-nothing: a failed Markdown write leaves no JSON behind, a failure
 while publishing restores the previous files, and a rollback that itself fails names the files
 left in their new state and where their previous content was kept.
 
 [ADR 0007](../docs/decisions/0007-stateless-vdt-compiler-and-report-mappings.md) records the
 period and output rules in its 2026-08-21 amendment.
+
+</details>
 
 ## Persisted path
 
@@ -92,6 +97,9 @@ complyroll report vdt \
   --markdown report.md
 ```
 
+<details>
+<summary>The printed output of the first five commands and the second sweep</summary>
+
 Each writing command reports what it recorded on standard output, and its warnings on
 standard error. The five commands before the report print this, with the ingest warnings
 about the fixtures' missing timestamps left out:
@@ -124,6 +132,8 @@ case-9bed0d8f88355393  -            V-260469                  1            0  - 
 what it did with them. A second sweep selects nothing, because a case that already carries
 an attestation is not missing a detection time; revising one takes an explicit `--case`.
 
+</details>
+
 The report this produces is byte-identical to the stateless one: both paths run one record
 compiler, and that equality is a test. A store that records detection process failures matches
 its stateless twin under the conditions in Detection process failures below (ADR 0014
@@ -133,6 +143,9 @@ evaluation appear in `complyroll cases history <tracking-id> --db complyroll.db`
 report carries the latest one. Nothing can update or delete an event; a correction is a new
 event with its rationale.
 
+<details>
+<summary>Extra commands for stores that record coverage gaps or declared changes</summary>
+
 A store that records coverage gaps adds `cases coverage` and a second `cases correlate` after the
 four writing commands, and its report takes `--inventory`; Coverage gaps in a store below walks
 through it. The first gap `cases coverage` records moves the store to schema version 4.
@@ -141,6 +154,8 @@ A store that records declared changes adds `changes record`, and one that record
 adds `cases changes` and a second `cases correlate` after it, with the same `--inventory`, `--class`
 and `--as-of` the report takes; [`docs/CLI.md`](../docs/CLI.md) describes both under Declared
 changes. The first change moves the store to schema version 5, and the first change gap to 6.
+
+</details>
 
 Only `ingest` creates a store, and it never deletes one. A store that does not exist yet is
 built at a temporary path beside the destination and linked into place once the whole run
@@ -211,6 +226,9 @@ complyroll validate avi.json --schema accepted-vulnerability
 complyroll validate historical.json --schema historical-activity
 ```
 
+<details>
+<summary>The note on the detail report, then the same reports compiled from a store</summary>
+
 The detail report prints one line on standard error that the other two do not, naming the
 report the accepted record belongs in:
 
@@ -276,6 +294,8 @@ outside of.
 info: excluded_by_period: case-04efea8c137ae82f is accepted and no recorded activity between 2026-08-07T00:00:00Z and 2026-08-31T23:59:59Z [banner_etc_issue]
 ```
 
+</details>
+
 The `--markdown` twin of each report is a rendering of the same data in a consistent
 human-readable form (CDS-CSO-CBF). It is not the monthly human-readable report
 `VER-TFR-MHR`. ComplyRoll also does not schedule the retrieval cadence `VER-TFR-MRH` sets for
@@ -318,6 +338,9 @@ complyroll report vdt \
   --markdown vdt-mixed.md
 ```
 
+<details>
+<summary>What the mixed Trivy run adds and the diagnostics it prints</summary>
+
 Trivy and Semgrep logs declare no scan time, so `--detected-at` is required for them exactly as
 it is for the checklists; the CodeQL fixture carries invocation clocks and needs no attestation. The
 report gains two vulnerabilities, `case-10f5974d95a33fdf` (CVE-2024-0001, two files in the
@@ -332,6 +355,8 @@ diagnostics record that the five Trivy results folded into three observations:
 info: results_collapsed: result folded into an observation that shares its identity (2 occurrences: runs[0].results[1], runs[0].results[4]) [trivy-image.sarif]
 warning: source_timestamp_missing: source artifact does not declare an observation timestamp; observed_at is unknown [trivy-image.sarif]
 ```
+
+</details>
 
 A log whose run carries no results is evidence that the tool ran. `tests/fixtures/clean-run.sarif`
 is one ExampleScan run over an image with `results: []` under a successful invocation. It ingests
@@ -414,6 +439,9 @@ complyroll report historical \
   --markdown historical-kev.md
 ```
 
+<details>
+<summary>What each report prints for the KEV catalog and how each clock reads</summary>
+
 These are the six files under `tests/golden/` whose names end `-kev`, byte for byte. The SARIF
 fixtures declare an invocation clock, so no `--detected-at` is needed, and the same three
 commands compile from a store by replacing the two logs and `--evaluations` with
@@ -453,6 +481,8 @@ The run also reports what the catalog could not answer for. One fixture entry is
 info: kev_entries_after_as_of: 1 catalog entry dated after 2026-09-15 was not applied; 1 compiled record carries it [sha256:40c6d1465ca52c5ddb3b7bf1a6d92cfe884e33b4d2e90ac4551090e66d6c49fd]
 ```
 
+</details>
+
 A catalog released after `--as-of` stops the run instead of being applied, because entries change
 after publication and a later catalog cannot show which due dates were in force then. To
 regenerate an old report, use the catalog that was current at its `--as-of`; the old report's
@@ -488,6 +518,9 @@ complyroll report vdt \
   --markdown vdt-coverage.md
 ```
 
+<details>
+<summary>Golden files and warnings for the coverage run, and the store variant</summary>
+
 These are `tests/golden/vdt-coverage.json` and `tests/golden/vdt-coverage.md`, byte for byte.
 Their official fields equal those of `vdt-fixtures.json`: the inventory adds the
 `x-complyroll.coverage` block and a Markdown `## Coverage` section and changes nothing else.
@@ -495,6 +528,8 @@ Standard error carries the three `source_timestamp_missing` warnings and one
 `drift_likelihood_unknown` warning. The same report compiles from a store: run the sequence
 under Persisted path and add `--inventory examples/inventory.json` to its `report vdt --db`
 command. The inventory sits beside `--db` because no store holds one.
+
+</details>
 
 The Coverage section opens with a count per rule:
 
@@ -507,6 +542,9 @@ The Coverage section opens with a count per rule:
 | VDR-TFR-PDD | SHOULD | 3 | 0 | 0 | 2 | 1 | 0 |
 | VDR-TFR-PSD | SHOULD | 1 | 0 | 1 | 0 | 0 | 0 |
 ```
+
+<details>
+<summary>What each of the seven inventory entries shows</summary>
 
 Each entry is placed to show one reading:
 
@@ -540,9 +578,14 @@ Each entry is placed to show one reading:
 - `host:lab-ubuntu-02`, which `openscap-results.xml` scanned, is left out of the inventory on
   purpose, so its three observations are listed as unregistered rather than dropped.
 
+</details>
+
 A `current` status is not a compliance finding, and the report says so in fixed text above the
 tables. On this run a lapsed window is evidence, not a vulnerability case; with
 `--record-coverage-gaps` it becomes one, as Coverage gaps as cases below shows.
+
+<details>
+<summary>A second run with timed evidence that reaches the other statuses</summary>
 
 The official fixture set can only show what untimed evidence reaches. Every observation in those
 three files is untimed, so no machine clock can anchor on them, and no machine entry above can be
@@ -570,6 +613,8 @@ There `helpers.js` is `current`, verified by an open CodeQL result. The clean-ru
 examined only by a result whose disposition is unknown, is `undetermined`. `index.js` was never
 scanned, yet its sample group's `VDR-TFR-PSD` clock is `current`, because `render.js` stands in,
 reached through an alias that matches the repository URL the scanner reports.
+
+</details>
 
 ### Coverage gaps as cases
 
@@ -605,6 +650,9 @@ and `--to` and with `examples/evaluations-accepted.json`, the same inputs give
 `tests/golden/historical-coverage-gaps.json` and `.md`, also with exit 3, and `report avi` exits 3
 too.
 
+<details>
+<summary>The nine gap windows, the seven cases they become, and how cases are shared</summary>
+
 The nine windows become nine gap observations and seven cases:
 
 | Rule | Context | Closed at | Tracking ID |
@@ -627,6 +675,8 @@ one member's title, `coverage-gap: VDR-TFR-MVX window for host:lab-win-01 closed
 2026-07-04T00:00:00Z with no verification recorded (VDR-CSO-FAV)`, and lists both hosts under its
 resources.
 
+</details>
+
 Each gap is detected when its window closed, with `detectedAtSource` `system`, so `--detected-at`
 never applies to it, and its evaluation window (`VER-TFR-EVU`) runs from that close. Every gap
 case above is overdue for evaluation at the as-of. The record says that ComplyRoll found no
@@ -643,6 +693,9 @@ reached it, so the entry's disposition is `remediated`. It matches on all three 
 ```json
 {"sourceRecordId": "coverage-gap", "sourceType": "complyroll.coverage", "contextKey": "VDR-TFR-MVX:resource:host:lab-rhel-01"}
 ```
+
+<details>
+<summary>How context keys name gap cases, the ambiguity error, and the remediated result</summary>
 
 The report itself does not print the context key; `cases list` does, in a last column, once the
 store holds a gap case. It is the rule, then `job:` and the entry's job when the entry names one,
@@ -670,6 +723,8 @@ stays on the record. The evaluation completed after the window closed. One compl
 coverage gap is detected when its window closed, so evaluate it at or after that instant, or
 correct completedAt". Any disposition applies to a gap as it does to a failure, and `accepted`
 lists the gap in the accepted-vulnerability report as an accepted risk.
+
+</details>
 
 ### Coverage gaps in a store
 
@@ -706,6 +761,9 @@ obs-93163dadcffc2fa5e3efd858b439b2be6c792975a029a95596b26b92be6fd56c: recorded V
 obs-59fbb69836e1874231e0ce7eed88c5669b626cb453ace189f6345424340c93a1: recorded VDR-TFR-MVX window for host:lab-win-01 closed 2026-07-04T00:00:00Z
 recorded 9 coverage gap(s), skipped 0 already-recorded coverage gap(s)
 ```
+
+<details>
+<summary>Reruns, the store schema version, and the notes for gaps a report does not derive</summary>
 
 Run again with the same inputs it appends nothing, prints `already_recorded` on each line, and
 exits 0. A recorded gap is evidence, as an ingested observation is, so `cases correlate` opens its
@@ -746,6 +804,8 @@ so the report's inventory, as-of, class, or calendar zone may differ from the ru
 it. Reporting this store with `--class B` prints one for each Class C gap whose window Class B
 does not derive, beside a `coverage_gap_unrecorded` note for each Class B window. No disposition
 answers it; report with the inputs `cases coverage` used.
+
+</details>
 
 ## InSpec and HDF
 
@@ -832,6 +892,9 @@ report exits 1, writes no file, and names the three converted records:
 error: detection_time_missing: no source timestamp and no --detected-at attestation for: case-057bbe4ee9dde990, case-1706b7990cce1346, case-71446ac59461edb8
 ```
 
+<details>
+<summary>Store verification, the parser table, and every diagnostic the HDF run prints</summary>
+
 After the four commands, `complyroll store verify --db hdf.db` prints
 `ok: 28 event(s) verified`.
 
@@ -863,6 +926,8 @@ the wrapper's copies of SYN-RHL-0001 and SYN-RHL-0002 have no results, so the ba
 decide both. SYN-RHL-0002 carries the passed result `saf attest apply` appended, so it reads PASS
 and is not reported. The attester's name appears nowhere in the report.
 
+</details>
+
 ## Detection process failures
 
 `VDR-CSO-FAV` says a provider must treat problems or failures in its vulnerability detection and
@@ -888,6 +953,9 @@ Three synthetic fixtures cover the three failure classes:
   adds a system observation of class `execution` beside the finding, observed at the
   invocation's own `startTimeUtc`.
 
+<details>
+<summary>Evaluating a failure by its context key, and the ambiguity error without it</summary>
+
 `examples/evaluations-failed.json` is `evaluations.json` plus one entry that evaluates the parse
 failure. A failure is evaluated like any other vulnerability and gets PAIN only from an
 evaluation. Its entry matches on the source type, the record id, and the failed artifact's digest
@@ -909,6 +977,8 @@ A run holding a single failure refuses that entry too, with `evaluation_context_
 an evaluation file that applies today still applies when a failure of another digest is recorded
 beside it. `cases evaluate` refuses it with the same message, printed under
 `evaluation_unmatched`.
+
+</details>
 
 Run this from the repository root. It exits 3, so a pipeline that treats any non-zero exit as a
 failure still stops:
@@ -932,6 +1002,9 @@ complyroll report vdt \
   -o vdt-failed.json \
   --markdown vdt-failed.md
 ```
+
+<details>
+<summary>The golden files, and the errors and warnings the failed fixtures print</summary>
 
 The two files it writes are `tests/golden/vdt-failed.json` and `tests/golden/vdt-failed.md`,
 byte for byte. Run as `report historical`, without `--from` and `--to`, the same inputs give
@@ -964,6 +1037,11 @@ A diagnostic keeps the location its adapter gave it, so `invalid_rules` still po
 `stigs[0].rules` inside the checklist, in the report's diagnostics as on standard error. Only a
 diagnostic with no location of its own takes the artifact's name.
 
+</details>
+
+<details>
+<summary>The failures table in the Markdown report and when each failure's window closes</summary>
+
 The Markdown report adds a table of the failures under Inputs. Two of them are not in the Inputs
 table above it: `failed-truncated.sarif` could not be parsed, and `failed-invalid-rules.cklb`
 parsed but held no usable rules. `failed-invocation.sarif` is in both, because its first run's
@@ -984,6 +1062,8 @@ and it is overdue. The other two have no scanner clock, so they were detected at
 content failure's window closes 2026-08-26T12:00:00Z. The parse failure was evaluated at PAIN N3, so
 its response target (VDR-TFR-PVR) is 2026-12-27T12:00:00Z. `--detected-at` never applies to a system
 record: the attestation covers the same six cases as in the first example.
+
+</details>
 
 On the stateless path a failure detected at `--as-of` is detected again at each run's `--as-of`,
 so an evaluation file reused for a later run carries a `completedAt` before that run's detection.
@@ -1031,6 +1111,9 @@ complyroll report vdt \
   --markdown vdt-failed.md
 ```
 
+<details>
+<summary>Exit codes of the persisted failure run and the output of its first five commands</summary>
+
 `ingest` exits 3 after it has written the store, and the other five exit 0. The five commands
 before the report print this on standard output:
 
@@ -1066,6 +1149,8 @@ case-d3bb8e4fb3b61a5f  -            detection-process-failure          1        
 case-f03af85468885cad  -            detection-process-failure          1            0  -     active
 ```
 
+</details>
+
 The sweep selects the same 6 cases as the persisted path above. A system observation always
 carries its own instant, so the sweep never selects a failure, and `EXS-0001` carries its
 invocation's clock. The report is the same two golden files, and `report historical --db
@@ -1080,6 +1165,9 @@ signalled the failures, and refuses the flag:
 ```text
 error: invalid_option: report vdt takes either --db or --record-failed-imports, never both
 ```
+
+<details>
+<summary>When the two paths match, and the schema versions a failure or hold moves a store to</summary>
 
 The two paths produce the same bytes here because `ingest` ran at the report's `--as-of`. A
 system observation without a scanner clock takes its instant from `ingest` on the persisted path
@@ -1104,6 +1192,8 @@ moves on to schema version 3. An earlier build refuses it the same way, naming s
 than the schema it supports. A store that records a coverage gap moves to schema version 4, as
 Coverage gaps in a store describes.
 
+</details>
+
 The clean log described under Other formats is not a detection failure: it imports as a PASS
 observation with or without the flag, and records no failure. A SARIF log that yields nothing and
 has a run with no `results` array, or a null one, is not a clean run: that run's results are
@@ -1124,6 +1214,9 @@ complyroll report vdt tests/fixtures/recurrence-api-before.sarif \
   --as-of 2026-09-15T12:00:00Z --from 2026-09-01T00:00:00Z --to 2026-09-30T23:59:59Z \
   -o report.json
 ```
+
+<details>
+<summary>The recurrence warning, and recording a failed remediation as a case in a store</summary>
 
 ```text
 warning: recurrence_after_remediation: case-748ec5056f5557ed is recorded remediated at 2026-09-05T15:00:00Z, and 1 open observation(s) of it were detected after that instant, the earliest at 2026-09-12T08:40:00Z on image:registry.example.test/recurrence/api:1.4.2/usr/lib/libexample-json.so.2; the remediation did not hold, and the record keeps its disposition until an evaluation changes it [CVE-2099-0101]
@@ -1154,6 +1247,8 @@ same bytes. `cases response-gaps` prints both records and exits 3, and a rerun e
 states with the record id and source type. Attesting the untimed case afterwards does not erase
 its lapse: `tests/golden/historical-response-gaps.{json,md}` is that store's snapshot.
 
+</details>
+
 ## Planned reductions that did not happen
 
 `examples/evaluations-planned.json` records the same image finding as partly mitigated on 4
@@ -1168,6 +1263,9 @@ complyroll report vdt tests/fixtures/recurrence-api-before.sarif \
   --as-of 2026-09-15T12:00:00Z --from 2026-09-01T00:00:00Z --to 2026-09-30T23:59:59Z \
   -o report.json
 ```
+
+<details>
+<summary>The lapse warning, then recording a lapsed planned reduction in a store</summary>
 
 ```text
 warning: planned_reduction_lapsed: case-748ec5056f5557ed planned its next reduction to PAIN N2 by 2026-09-11T16:00:00Z, and that time has passed with its current rating PAIN N3 and no reduction to N2 or below recorded from its evaluation at 2026-09-04T15:00:00Z through it; the planned reduction is not recorded, and the record keeps its plan until an evaluation changes it [CVE-2099-0101]
@@ -1191,6 +1289,8 @@ inside the window, from 4 September 15:00 through 11 September 16:00, while stil
 turns the recorded lapse into a `response_gap_contradicted` note; a plan revised or closed
 afterwards leaves it standing with no note. `tests/golden/historical-planned-response.{json,md}`
 is that store's snapshot.
+
+</details>
 
 ## Reporting clocks
 
@@ -1216,6 +1316,9 @@ complyroll report historical \
   --markdown historical-reporting.md
 ```
 
+<details>
+<summary>How the example log reads: both clocks current, a lapsed window, and the store path</summary>
+
 These are `tests/golden/historical-reporting.json` and `.md`, byte for byte, and equal the
 `historical-fixtures` pair but for the `x-complyroll.reporting` block and a `## Reporting`
 section. Both clocks are current. The monthly clock runs from the 4 August delivery and is due
@@ -1232,6 +1335,8 @@ either path when the run's other inputs are the same too: the `--as-of`, the cla
 zone and the pinned policy among them. The whole store report is the stateless report's bytes
 wherever the other inputs already project identically, as they do for the Persisted path above;
 a store that recorded changes keeps the carve-out the change block's input has (ADR 0018).
+
+</details>
 
 `tests/fixtures/reporting-lapsed.json` lists only `VER-TFR-MHR`, with one delivery on 25 June.
 Read with the first report on this page under Class B, its cycle fell due on 25 July and nothing
@@ -1281,6 +1386,9 @@ head). A healthy store prints one line:
 ok: 36 event(s) verified
 ```
 
+<details>
+<summary>What a domain fault looks like, and the sidecar files WAL mode leaves</summary>
+
 A domain fault names the event it belongs to and what is wrong with it. This is a store
 whose artifact event declares two observations that no observation event follows, which is
 what an ingest interrupted by an older version leaves behind:
@@ -1292,6 +1400,8 @@ faults: 1 domain fault(s) in 37 verified event(s)
 
 Verifying a WAL-mode store may leave `-shm` and `-wal` sidecar files beside it; the database
 file's own bytes do not change.
+
+</details>
 
 ## Python API
 

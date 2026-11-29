@@ -61,6 +61,9 @@ Every other input is an environment variable:
 | `CR_INVENTORY` | no | Unset. An inventory file; turns on coverage gap records. |
 | `CR_SYSTEM_RECORDS` | no | `fail` (the default) or `warn-gaps`. |
 
+<details>
+<summary>The output directory rules, the upload condition and the single as-of instant</summary>
+
 The gate deletes nothing. It refuses an output directory that already holds files, dotfiles
 included, before any command runs. Only after its input checks hold and `CR_OUT` exists does it
 write `started=true` to the step's outputs, and the upload step runs only when that output is set.
@@ -74,12 +77,17 @@ When `CR_AS_OF` is unset, the gate resolves one UTC instant, to the second, befo
 command and hands it to all of them. The three reports of one run therefore agree on their
 as-of, their overdue flags and their coverage windows.
 
+</details>
+
 `CR_DETECTED_AT` is needed only for untimed sources such as CKL and CKLB, which carry no
 assessment time; without it they refuse with `detection_time_missing`. It attests that every
 untimed finding in this run was detected at that instant. A constant in a recurring job would
 attest that every later finding was detected on one fixed date, which is false and moves its
 clocks. Set it per run from when the scan actually ran, and drop it for timed sources such as
 SARIF, which declare their own clock.
+
+<details>
+<summary>A step that derives the report period for a real job</summary>
 
 The sample workflow fixes `CR_FROM`, `CR_TO`, `CR_AS_OF` and `CR_DETECTED_AT` because the
 synthetic fixtures need them. In a real job, remove `CR_FROM` and `CR_TO` from the `env:` block and
@@ -100,6 +108,8 @@ set them in a step before the gate, for example the previous calendar month:
           EOF
 ```
 
+</details>
+
 The run line holds no `${{` expression, which keeps the workflow's rule that inputs reach a
 shell only through the environment. Place this step after `actions/setup-python`, which
 provides `python`. Do not set `CR_FROM` or `CR_TO` in the gate step's own `env:`: a step-level
@@ -119,11 +129,16 @@ coverage window that closed with no verification becomes a record of its own and
 3. A gap records an absence of verification inside the window. It is not a finding that the
 resource has a vulnerability.
 
+<details>
+<summary>How the gate tells failures from gaps when a report exits 3</summary>
+
 A report exit of 3 then has two possible causes, so the gate runs one more command when it sees
 one: a failure-only `report historical` with the artifacts and none of the evaluations, the KEV
 catalog or the inventory, discarded to `/dev/null`. Detection process failures come from the
 artifacts alone, so that command exits 3 only when a failure was recorded, and exits 0 when the
 main exit 3 was gaps alone.
+
+</details>
 
 `CR_SYSTEM_RECORDS` decides what a gap does. Under `fail`, the default, any system-generated
 record fails the job. Under `warn-gaps`, a run whose only records are coverage gaps exits 0 with
@@ -169,11 +184,16 @@ The stateless path gives up two things a store keeps:
 - **Evaluations that outlive their findings.** On the stateless path an evaluation refuses once
   its finding leaves the inputs.
 
+<details>
+<summary>The persisted variant and what it reads in place of exit codes</summary>
+
 A persisted variant ingests into a store kept between runs, evaluates there, and reports with
 `--db`. Because `report --db` answers 0 or 1 only, that variant reads the records instead of an
 exit code: `x-complyroll.detectionFailures` and `x-complyroll.coverage.windows[].recorded` in the
 report. It is where evaluations outlive artifacts. The persisted commands are in
 [`examples/README.md`](../README.md).
+
+</details>
 
 ## Overdue records and KEV clocks
 

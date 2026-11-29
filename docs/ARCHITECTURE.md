@@ -45,6 +45,9 @@ Planned adapters:
 - Cloud, container, and CSPM sources
 - KSI validation runs
 
+<details>
+<summary>The four per-run report inputs: KEV catalog, inventory, changes and reporting log</summary>
+
 Report inputs, which are not adapters and produce no observations:
 
 - The CISA Known Exploited Vulnerabilities catalog, supplied per run with `--kev`. It is read
@@ -71,6 +74,8 @@ Report inputs, which are not adapters and produce no observations:
   delivery. It is read locally through a bounded reader, never written to the store, and reaches
   the compiler only as a report option, so both paths derive the same clocks. The report names it
   by the SHA-256 of the bytes that were read (ADR 0020).
+
+</details>
 
 ### Observation ledger
 
@@ -118,11 +123,16 @@ The official `FedRAMP/rules` structured JSON is canonical. A policy snapshot rec
 Policy code translates the canonical source into evaluated constraints; it does not maintain a
 second hand-written deadline table.
 
+<details>
+<summary>How the bundled rules dataset is verified and its rules selected</summary>
+
 The Phase 1 policy loader bundles the manifest-pinned official dataset for offline use, verifies
 its exact digest and metadata before parsing, and then selects provider-facing VDR and VER rules
 using the source subset's type, path, class, and affected-party applicability. Class-specific force,
 timeframes, and PAIN matrices are resolved directly from `varies_by_class`. Calculated deadlines
 retain the rule ID, profile, source commit, dataset version, last-updated value, and SHA-256.
+
+</details>
 
 Missing structured timeframes remain unknown. Policy code does not extract numbers from prose or
 calculate business days without an explicit calendar, and it invents no KEV deadline: a KEV due
@@ -138,6 +148,9 @@ read it: the detail report, the accepted-vulnerability report, and the historica
 (ADR 0010). Period selection happens in a projection, never in the set, so a diagnostic raised
 at ingest or rebuild sits at the same position in every report.
 
+<details>
+<summary>How coverage evidence is derived and how coverage gaps are recorded</summary>
+
 Coverage evidence (ADR 0015) is a pure derivation in the reports layer, not a fourth projection.
 `reports/inventory.py` reads and validates the inventory, and `reports/coverage.py` derives every
 clock, window, and status from the observations, the inventory, the selected policy, and as-of,
@@ -151,12 +164,22 @@ inventory. With `--record-coverage-gaps`, each window of that one projection als
 block and the gap records cannot disagree within a run. `cases coverage` derives through the same
 function the report uses and stores those observations instead (ADR 0015).
 
+</details>
+
+<details>
+<summary>How declared changes are projected and how change gaps are recorded</summary>
+
 Declared changes (ADR 0018) take the same shape. `reports/changes.py` derives one change
 projection, after the coverage derivation, and with `--record-change-gaps` each obligation row
 whose window closed also becomes a `VDR-CSO-FAV` system observation, built in
 `reports/change_gaps.py` and added before grouping. `cases changes` derives through the same
 function from the store's recorded changes and stores those observations instead. The projection
 reads only artifact observations, so no gap of either kind satisfies an obligation.
+
+</details>
+
+<details>
+<summary>How response gaps are derived and recorded in a store</summary>
 
 Response gaps (ADR 0019) are recorded in a store only. A report warns about a remediated record
 whose group holds an open artifact observation detected after the remediation, on both paths, and
@@ -170,6 +193,11 @@ of 2026-11-27) is derived by one pure function over a record, the evaluation the
 it, and the as-of: the report's WARNING `planned_reduction_lapsed` on both paths, and in a store
 one `VDR-CSO-FAV` system observation per case and plan, from the report's own groups and each
 case's reported evaluation, so a case no current open observation matches lapses nowhere.
+
+</details>
+
+<details>
+<summary>How the reporting clocks are derived and how reporting lapses are recorded</summary>
 
 Reporting clocks (ADR 0020) are a pure derivation too, and read no observation.
 `reports/reporting_input.py` reads and validates the log, and `reports/reporting.py` walks each of
@@ -187,6 +215,8 @@ the block and the Markdown table and raises none. No report records a lapse. In 
 response-gaps --reporting FILE` records each lapsed window as a `VDR-CSO-FAV` system observation,
 built by `reports/response_gaps.py` from the same derivation (ADR 0020, section of 2026-11-28),
 and a report from that store given a log maps each window to the record that carries it.
+
+</details>
 
 Shipped projections:
 
@@ -236,6 +266,9 @@ unique event ID, stream ID and version, event type and payload-schema version, o
 recording timestamps, canonical JSON payload and metadata, and a payload SHA-256. Appends use an
 expected stream version and one `BEGIN IMMEDIATE` transaction. SQLite constraints reject duplicate
 event IDs and stream versions, while triggers reject event updates and deletions.
+
+<details>
+<summary>Schema versions 2 to 9: what each marker means and how older builds refuse it</summary>
 
 Schema version 2 (ADR 0014) changes no schema object. It marks a store that holds a failure
 stream. New stores are still created at version 1 (`SCHEMA_VERSION`), and the first append that
@@ -308,9 +341,14 @@ This build opens versions 1 to 9 (`SUPPORTED_SCHEMA_VERSION`). A build at `ccc3c
 version 9 store at open with `database schema 9 is newer than supported schema 8`, and 0.5.0a0
 with `database schema 9 is newer than supported schema 6`.
 
+</details>
+
 Projection checkpoints are mutable compare-and-swap cursors over the global sequence. Projection
 rows remain disposable and must be rebuildable from sequence zero. Concrete projection handlers
 will own their query tables and must update those rows and their checkpoint in one transaction.
+
+<details>
+<summary>Event types with published contracts and the stream kinds each ADR added</summary>
 
 Event types with published version-1 contracts (ADR 0008): `artifact.ingested`,
 `observation.recorded`, `case.created`, `case.observation_linked`, `detection.attested`,
@@ -337,6 +375,8 @@ Candidates for later slices: `validation.completed`,
 0019's section of 2026-11-27 read a response action from the evaluation's planned and completed
 reductions instead.
 
+</details>
+
 ## Package layout
 
 ```text
@@ -354,6 +394,9 @@ src/complyroll/
   cli.py          # ComplyRoll project CLI (ingest, cases, changes, report vdt|avi|historical, store verify, validate, version, plan)
   models.py       # framework-independent domain records
 ```
+
+<details>
+<summary>The two report entry paths and where their output is byte-identical</summary>
 
 The report compiler has two entry paths that share one record compiler (ADR 0007, ADR 0008,
 ADR 0010).
@@ -385,6 +428,8 @@ each disagreement in an INFO note (the ADR 0008 amendment of 2026-11-14). Event 
 are validated against the contracts in `events/` on every append; the store itself stays a generic
 envelope log. The fold runs in memory at Phase 1 volumes; projection tables and checkpoints remain
 available for when that stops being enough. The domain model remains independent from all of it.
+
+</details>
 
 ## Failure semantics
 

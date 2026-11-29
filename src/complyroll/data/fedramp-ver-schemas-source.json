@@ -1,16 +1,16 @@
 {
   "manifest_version": "1",
   "repository": "https://github.com/FedRAMP/schemas",
-  "commit": "5156719aa7d0def16cf66f6197db9d6c0024e0e7",
-  "retrieved_at": "2026-09-04T22:52:22Z",
+  "commit": "8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c",
+  "retrieved_at": "2026-11-29T16:09:43Z",
   "schema_draft": "https://json-schema.org/draft/2020-12/schema",
   "schemas": [
     {
       "name": "common-definitions",
       "path": "fedramp-common-definitions-schema-2026-06-24.json",
       "id": "https://fedramp.gov/schemas/fedramp-common-definitions-schema-2026-06-24.json",
-      "version": "0.3.0",
-      "sha256": "ed810d60584580fb86cda3f846d94504a14e09538122c27c5b5231d41151d6de"
+      "version": "0.4.2",
+      "sha256": "b12a8d8bc2b7443c24114f4639ed49c9d3348c50b96519539a39cf3f76062c54"
     },
     {
       "name": "vulnerability-detail",

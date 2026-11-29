@@ -1356,6 +1356,26 @@ class EvaluationInputValidationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ReportInputError, r"evaluations\[0\]\.pain"):
                     parse_evaluations(evaluation_json(pain=value).encode("utf-8"))
 
+    def test_a_rating_of_zero_is_refused_in_every_rating_field(self) -> None:
+        """PAIN N0 exists upstream since rules 2026.10.05.01; the compiler does not accept it."""
+
+        cases: dict[str, dict[str, object]] = {
+            "pain": {"pain": 0},
+            "painReductionEvents": {
+                "painReductionEvents": [{"reducedAt": "2026-08-10T00:00:00Z", "rating": 0}]
+            },
+            "projectedNextReduction": {
+                "projectedNextReduction": {
+                    "estimatedAt": "2026-08-28T16:00:00Z",
+                    "targetRating": 0,
+                }
+            },
+        }
+        for field_name, overrides in cases.items():
+            with self.subTest(field=field_name):
+                with self.assertRaisesRegex(ReportInputError, "must be an integer from 1 to 5"):
+                    parse_evaluations(evaluation_json(**overrides).encode("utf-8"))
+
     def test_flags_must_be_booleans(self) -> None:
         with self.assertRaisesRegex(ReportInputError, "isInternetReachable"):
             parse_evaluations(evaluation_json(isInternetReachable="true").encode("utf-8"))
@@ -1604,7 +1624,7 @@ class OverdueTests(unittest.TestCase):
         self.assertIn("Class C", status["explanation"])
         self.assertIn("N4", status["explanation"])
         self.assertIn("2026-08-09T16:00:00Z", status["explanation"])
-        self.assertIn("58487bda77d76d9ce334304ec2e779ece7cc7d54", status["explanation"])
+        self.assertIn("64fa769510416fa75fd00a4689466094265b8083", status["explanation"])
 
     def test_an_unevaluated_vulnerability_past_the_window_cites_evu(self) -> None:
         report = compile_fixtures()

@@ -67,7 +67,7 @@ COMPILED_GOLDENS = (
     (ReportSchema.HISTORICAL_ACTIVITY, TEST_ROOT / "golden" / "historical-cyclonedx.json"),
     (ReportSchema.HISTORICAL_ACTIVITY, TEST_ROOT / "golden" / "historical-fixtures.json"),
 )
-SCHEMA_COMMIT = "5156719aa7d0def16cf66f6197db9d6c0024e0e7"
+SCHEMA_COMMIT = "8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c"
 
 
 class SchemaSourceTests(unittest.TestCase):
@@ -83,7 +83,7 @@ class SchemaSourceTests(unittest.TestCase):
         self.assertEqual(
             {entry.name: entry.version for entry in manifest.schemas},
             {
-                COMMON_DEFINITIONS_NAME: "0.3.0",
+                COMMON_DEFINITIONS_NAME: "0.4.2",
                 ReportSchema.VULNERABILITY_DETAIL.value: "0.1.1",
                 ReportSchema.ACCEPTED_VULNERABILITY.value: "0.1.1",
                 ReportSchema.HISTORICAL_ACTIVITY.value: "0.1.1",
@@ -246,6 +246,25 @@ class ReportValidationTests(unittest.TestCase):
             [(issue.validator, issue.instance_pointer) for issue in result.issues],
             [("enum", f"/vulnerabilities/{index}/painReductionEvents/0/rating")],
         )
+
+    def test_a_rating_of_zero_is_valid_since_common_definitions_0_4_1(self) -> None:
+        """PAIN N0 joined the official rating enumeration in 0.4.1; the compiler emits none."""
+
+        instance = copy.deepcopy(self.examples[ReportSchema.VULNERABILITY_DETAIL.value])
+        index = next(
+            position
+            for position, item in enumerate(instance["vulnerabilities"])
+            if "painReductionEvents" in item and "projectedNextReduction" in item
+        )
+        vulnerability = instance["vulnerabilities"][index]
+        vulnerability["currentRating"] = 0
+        vulnerability["painReductionEvents"][0]["rating"] = 0
+        vulnerability["projectedNextReduction"]["targetRating"] = 0
+
+        result = validate_report(self.bundle, ReportSchema.VULNERABILITY_DETAIL, instance)
+
+        self.assertTrue(result.is_valid)
+        self.assertEqual(result.issues, ())
 
     def test_official_schema_allows_provider_extensions(self) -> None:
         result = validate_bundled_report(

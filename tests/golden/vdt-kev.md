@@ -10,8 +10,8 @@
 
 | Source | Reference | Digest |
 |---|---|---|
-| Rules dataset | https://github.com/FedRAMP/rules at 58487bda77d76d9ce334304ec2e779ece7cc7d54 (version 2026.09.13.02, updated 2026-09-13) | 64915d88e72353c95f321ea4a9014516ac9441972cbd7f3d1abef7d1514c8fc8 |
-| Report schema | https://github.com/FedRAMP/schemas at 5156719aa7d0def16cf66f6197db9d6c0024e0e7 (https://fedramp.gov/schemas/fedramp-vulnerability-detail-report-schema-2026-06-24.json version 0.1.1) | 5e9499e8cb9d0367c888ce41040175270fc9f007ae4f61d0ced34cca81cfe497 |
+| Rules dataset | https://github.com/FedRAMP/rules at 64fa769510416fa75fd00a4689466094265b8083 (version 2026.11.02.01, updated 2026-11-02) | 782faecae3eee4aa2aa9d32cdb0de4c929524f2e41dc1f3d143a94a9ca64c4e3 |
+| Report schema | https://github.com/FedRAMP/schemas at 8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c (https://fedramp.gov/schemas/fedramp-vulnerability-detail-report-schema-2026-06-24.json version 0.1.1) | 5e9499e8cb9d0367c888ce41040175270fc9f007ae4f61d0ced34cca81cfe497 |
 | KEV catalog | kev-catalog.json, CISA KEV catalog version 2026.09.14, released 2026-09-14T17:00:00.123400Z, 11 entries | 40c6d1465ca52c5ddb3b7bf1a6d92cfe884e33b4d2e90ac4551090e66d6c49fd |
 | Generator | complyroll 0.6.0a0 | n/a |
 
@@ -66,7 +66,7 @@
 - **Projected next reduction:** none planned
 - **Completed PAIN reductions:** none recorded
 - **Disposition:** active; **remediated:** no
-- **Overdue:** VDR-TFR-KEV (SHOULD, Class C): the CISA KEV catalog (version 2026.09.14, released 2026-09-14T17:00:00.123400Z) lists CVE-2099-0001 with due date 2026-09-10, which ended 2026-09-11T00:00:00Z with no remediation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
+- **Overdue:** VDR-TFR-KEV (SHOULD, Class C): the CISA KEV catalog (version 2026.09.14, released 2026-09-14T17:00:00.123400Z) lists CVE-2099-0001 with due date 2026-09-10, which ended 2026-09-11T00:00:00Z with no remediation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
 
 | Rule | Name | Force | Anchor | Start | Due | Satisfied |
 |---|---|---|---|---|---|---|
@@ -91,7 +91,7 @@
 - **Projected next reduction:** none planned
 - **Completed PAIN reductions:** none recorded
 - **Disposition:** active; **remediated:** no
-- **Overdue:** VDR-TFR-KEV (SHOULD, Class C): the CISA KEV catalog (version 2026.09.14, released 2026-09-14T17:00:00.123400Z) lists CVE-2099-0001 with due date 2026-09-10, which ended 2026-09-11T00:00:00Z with no remediation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
+- **Overdue:** VDR-TFR-KEV (SHOULD, Class C): the CISA KEV catalog (version 2026.09.14, released 2026-09-14T17:00:00.123400Z) lists CVE-2099-0001 with due date 2026-09-10, which ended 2026-09-11T00:00:00Z with no remediation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
 
 | Rule | Name | Force | Anchor | Start | Due | Satisfied |
 |---|---|---|---|---|---|---|
@@ -111,7 +111,7 @@
 - **Known exploited:** CVE-2099-0002 (added 2026-09-08, due 2026-09-22, ransomware use Unknown, forensic triage No), CVE-2099-0003 (added 2026-09-10, due 2026-09-24, ransomware use Unknown, forensic triage Yes); the clock follows CVE-2099-0002, due date 2026-09-22 ends 2026-09-23T00:00:00Z; open
 - **Evaluation:** not yet completed
 - **Disposition:** active; **remediated:** no
-- **Overdue:** VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-02T10:15:00Z and closed 2026-09-07T10:15:00Z with no evaluation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
+- **Overdue:** VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-02T10:15:00Z and closed 2026-09-07T10:15:00Z with no evaluation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
 
 | Rule | Name | Force | Anchor | Start | Due | Satisfied |
 |---|---|---|---|---|---|---|
@@ -135,7 +135,7 @@
 - **Projected next reduction:** none planned
 - **Completed PAIN reductions:** none recorded
 - **Disposition:** Fully Mitigated; **remediated:** no
-- **Overdue:** VDR-TFR-KEV (SHOULD, Class C): the CISA KEV catalog (version 2026.09.14, released 2026-09-14T17:00:00.123400Z) lists CVE-2099-0004 with due date 2026-09-03, which ended 2026-09-04T00:00:00Z with no remediation recorded. A recorded mitigation does not stop this clock. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
+- **Overdue:** VDR-TFR-KEV (SHOULD, Class C): the CISA KEV catalog (version 2026.09.14, released 2026-09-14T17:00:00.123400Z) lists CVE-2099-0004 with due date 2026-09-03, which ended 2026-09-04T00:00:00Z with no remediation recorded. A recorded mitigation does not stop this clock. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
 
 | Rule | Name | Force | Anchor | Start | Due | Satisfied |
 |---|---|---|---|---|---|---|
@@ -234,7 +234,7 @@
 - **Projected next reduction:** none planned
 - **Completed PAIN reductions:** none recorded
 - **Disposition:** active; **remediated:** no
-- **Overdue:** VDR-TFR-KEV (SHOULD, Class C): the CISA KEV catalog (version 2026.09.14, released 2026-09-14T17:00:00.123400Z) lists CVE-2099-0009 with due date 2026-06-15, which ended 2026-06-16T00:00:00Z with no remediation recorded. The due date had passed before detection at 2026-09-02T10:15:00Z. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
+- **Overdue:** VDR-TFR-KEV (SHOULD, Class C): the CISA KEV catalog (version 2026.09.14, released 2026-09-14T17:00:00.123400Z) lists CVE-2099-0009 with due date 2026-06-15, which ended 2026-06-16T00:00:00Z with no remediation recorded. The due date had passed before detection at 2026-09-02T10:15:00Z. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
 
 | Rule | Name | Force | Anchor | Start | Due | Satisfied |
 |---|---|---|---|---|---|---|
@@ -254,7 +254,7 @@
 - **Known exploited:** CVE-2099-0011 (added 2026-08-24, due 2026-09-07, ransomware use Unknown, forensic triage No); the clock follows CVE-2099-0011, due date 2026-09-07 ended 2026-09-08T00:00:00Z; past due
 - **Evaluation:** not yet completed
 - **Disposition:** active; **remediated:** no
-- **Overdue:** VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-02T10:15:00Z and closed 2026-09-07T10:15:00Z with no evaluation recorded. VDR-TFR-KEV (SHOULD, Class C): the CISA KEV catalog (version 2026.09.14, released 2026-09-14T17:00:00.123400Z) lists CVE-2099-0011 with due date 2026-09-07, which ended 2026-09-08T00:00:00Z with no remediation recorded. Rules dataset commit 58487bda77d76d9ce334304ec2e779ece7cc7d54. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
+- **Overdue:** VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-09-02T10:15:00Z and closed 2026-09-07T10:15:00Z with no evaluation recorded. VDR-TFR-KEV (SHOULD, Class C): the CISA KEV catalog (version 2026.09.14, released 2026-09-14T17:00:00.123400Z) lists CVE-2099-0011 with due date 2026-09-07, which ended 2026-09-08T00:00:00Z with no remediation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.
 
 | Rule | Name | Force | Anchor | Start | Due | Satisfied |
 |---|---|---|---|---|---|---|

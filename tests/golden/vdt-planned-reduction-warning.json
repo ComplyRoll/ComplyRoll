@@ -126,14 +126,14 @@
       "complyroll.sarif": "2"
     },
     "rulesSource": {
-      "commit": "58487bda77d76d9ce334304ec2e779ece7cc7d54",
-      "datasetLastUpdated": "2026-09-13",
-      "datasetVersion": "2026.09.13.02",
+      "commit": "64fa769510416fa75fd00a4689466094265b8083",
+      "datasetLastUpdated": "2026-11-02",
+      "datasetVersion": "2026.11.02.01",
       "repository": "https://github.com/FedRAMP/rules",
-      "sha256": "64915d88e72353c95f321ea4a9014516ac9441972cbd7f3d1abef7d1514c8fc8"
+      "sha256": "782faecae3eee4aa2aa9d32cdb0de4c929524f2e41dc1f3d143a94a9ca64c4e3"
     },
     "schemaSource": {
-      "commit": "5156719aa7d0def16cf66f6197db9d6c0024e0e7",
+      "commit": "8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c",
       "repository": "https://github.com/FedRAMP/schemas",
       "schemaId": "https://fedramp.gov/schemas/fedramp-vulnerability-detail-report-schema-2026-06-24.json",
       "schemaVersion": "0.1.1",

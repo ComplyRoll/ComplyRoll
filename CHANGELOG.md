@@ -12,6 +12,9 @@ All notable project changes will be documented here.
 - Documents only: the README's quick start is regrouped. Install, checkout, and the report run
   are separate blocks with the flags grouped by purpose, and the note on the three warnings and
   the history walkthrough sit in two collapsed sections. Every command is the one it was.
+- Documents only: the rest of the README follows the same layout. Status, Design rules, For
+  independent assessors, Documentation, and Dependencies and data each keep a short lead in the
+  open and fold the detail into a collapsed section. No sentence was removed.
 
 ## 0.6.0a0 - 2026-11-28
 

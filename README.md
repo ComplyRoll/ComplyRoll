@@ -122,20 +122,31 @@ command, flag, and exit status.
 | 3 | Add response-process cases, KSI validation, and SDR evidence | In progress |
 | 4 | Integrate trust-center and ongoing certification workflows | Not started |
 
+`main` can be ahead of the PyPI pre-release, and [`CHANGELOG.md`][changelog] says what is
+unreleased.
+
+<details>
+<summary>What Phase 3 has so far, and what is not built yet</summary>
+
 Phase 2 closed on its exit criteria, with three deliverables moved on as a recorded scope change.
 Phase 3 has its first slice: failures in the response process recorded as cases
 ([ADR 0019][adr-0019]) and the two reporting clocks ([ADR 0020][adr-0020]). Not yet built in it,
 among others: a cloud, container, or CSPM adapter, validation definitions and runs, and KSI and
 SDR evidence. HTML report output and SPDX input are not built either.
 [`docs/BUILD_PLAN.md`][build-plan] has the full list.
-`main` can be ahead of the PyPI pre-release, and [`CHANGELOG.md`][changelog] says what is
-unreleased.
+
+</details>
 
 ## Design rules
 
 FedRAMP 20x is based on measured outcomes and persistent validation. A failed STIG rule or CVE is
-only a source observation. VDR also covers drift, failed validation pipelines, stale security
-decisions, supply-chain exposures, and failures in the detection and response process itself. So:
+only a source observation.
+
+<details>
+<summary>The six rules that follow from that</summary>
+
+VDR also covers drift, failed validation pipelines, stale security decisions, supply-chain
+exposures, and failures in the detection and response process itself. So:
 
 - Observations are immutable source facts, kept apart from stateful vulnerability cases.
 - A case's Potential Agency Impact (PAIN) rating comes from the operator's evaluation. It is never
@@ -147,15 +158,23 @@ decisions, supply-chain exposures, and failures in the detection and response pr
 - Human-readable and machine-readable reports must come from the same normalized records.
 - Historical evaluations and evidence must remain reproducible.
 
+</details>
+
 ## For independent assessors
 
 ComplyRoll is meant to be run cold on provider-supplied artifacts: ingest the raw scanner exports,
-recompute the clocks and the report, and compare against what the provider published. Every
-deadline names its rule identifier, force (MUST or SHOULD), certification class, dataset commit,
-and digest. The same artifacts, evaluations, options, and `--as-of` instant produce the same
-bytes in any argument order ([`docs/ARCHITECTURE.md`][architecture] has the details). Assessors
-do not configure or operate ComplyRoll on a provider's behalf; under the 2026 recognition rules,
-advisory work on an offering bars assessing that offering for two years.
+recompute the clocks and the report, and compare against what the provider published.
+
+<details>
+<summary>What makes a run recomputable, and the limit on advisory work</summary>
+
+Every deadline names its rule identifier, force (MUST or SHOULD), certification class, dataset
+commit, and digest. The same artifacts, evaluations, options, and `--as-of` instant produce the
+same bytes in any argument order ([`docs/ARCHITECTURE.md`][architecture] has the details).
+Assessors do not configure or operate ComplyRoll on a provider's behalf; under the 2026
+recognition rules, advisory work on an offering bars assessing that offering for two years.
+
+</details>
 
 ## Documentation
 
@@ -163,6 +182,10 @@ advisory work on an offering bars assessing that offering for two years.
 - [`docs/CLI.md`][cli]: every surface at a glance, what a result does not mean, every command and
   flag, the exit status of each, and a worked example that writes a change file from `git log`
 - [`examples/ci/`][examples-ci]: a reference GitHub Actions workflow and gate
+
+<details>
+<summary>Design, reference, and project records</summary>
+
 - [`docs/BUILD_PLAN.md`][build-plan]: phased implementation plan and exit criteria
 - [`docs/ARCHITECTURE.md`][architecture]: system boundaries and component design
 - [`docs/DATA_MODEL.md`][data-model]: observation, case, evaluation, and evidence model
@@ -173,7 +196,12 @@ advisory work on an offering bars assessing that offering for two years.
 - [`CHANGELOG.md`][changelog]: notable changes by release
 - [`AGENTS.md`][agents]: repository rules and development commands
 
+</details>
+
 ## Dependencies and data
+
+<details>
+<summary>One runtime dependency, and FedRAMP data pinned by commit and digest</summary>
 
 ComplyRoll uses the Python standard library plus one declared runtime dependency, the
 major-version-bounded `jsonschema` package with its non-GPL format extra, because the standard
@@ -181,6 +209,8 @@ library does not implement JSON Schema Draft 2020-12 (ADR 0006). The official Fe
 dataset and VER schemas are bundled unmodified and pinned to immutable upstream commits with
 SHA-256 digests; see [`NOTICE`][notice] and [`src/complyroll/data/README.md`][data-readme] for
 provenance and license.
+
+</details>
 
 ## Contributing and security
 

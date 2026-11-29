@@ -274,11 +274,11 @@ gap stream. The first `cases changes` append that records a gap (`requires_schem
 migration record 6 ("change gap streams, ADR 0018") and sets `user_version` to 6 inside its own
 transaction. A gap is recorded only of a change the store holds, so such a store is already
 version 5. A store that never records a change gap stays at its version, and change gap awareness
-follows a change gap stream, not the marker. This build opens versions 1 to 6
-(`SUPPORTED_SCHEMA_VERSION`). A build that stops at version 5 refuses a version 6 store at open
-with `database schema 6 is newer than supported schema 5`, and its `store verify` reports
-`schema_version_unsupported` ("database is marked schema 6; this build opens schemas 1 to 5").
-0.4.0a0 already refuses such a store as newer than schema 4.
+follows a change gap stream, not the marker. 0.5.0a0 opens versions 1 to 6; this build opens 1
+to 9 (`SUPPORTED_SCHEMA_VERSION`), below. A build that stops at version 5 refuses a version 6
+store at open with `database schema 6 is newer than supported schema 5`, and its `store verify`
+reports `schema_version_unsupported` ("database is marked schema 6; this build opens schemas 1
+to 5"). 0.4.0a0 already refuses such a store as newer than schema 4.
 
 Schema version 7 (ADR 0019) changes no schema object either. It marks a store that holds a
 response gap stream. The first `cases response-gaps` append that records one (`requires_schema=7`)
@@ -406,6 +406,10 @@ available for when that stops being enough. The domain model remains independent
 - A planned reduction that passed unrecorded: WARNING `planned_reduction_lapsed` on every report,
   the projection unchanged; with `cases response-gaps` a `VDR-CSO-FAV` system observation and
   case per case and plan (ADR 0019, section of 2026-11-27).
+- A reporting cycle that fell due with no delivery declared: on a run given `--reporting FILE`,
+  every lapsed cycle published as a window and WARNING `reporting_cycle_lapsed` while one is
+  still open; with `cases response-gaps --reporting FILE` a `VDR-CSO-FAV` system observation and
+  case per cycle (ADR 0020).
 - Policy unavailable or unverified: block deadline/report certification claims.
 - Schema mismatch: report generation failure with actionable paths.
 - Unknown evaluation factor: preserve unknown; do not invent a default.
@@ -425,4 +429,6 @@ a lapsed attestation at its window close, the `VER-TFR-EVU` deadline from the ea
 instant of the case's evidence: the ingest's `--as-of`, or its run time when none was given, the
 instant ComplyRoll saw the reading as ADR 0014 reads a failure, never the store's own `recorded_at`.
 A lapsed planned response is observed at its plan's `estimatedAt`, the instant the provider's own
-evaluation stated, never the run's as-of.
+evaluation stated, never the run's as-of. A lapsed reporting cycle (ADR 0020) is observed at the
+instant its cycle fell due, which the pinned rules dataset computes from the cycle's anchor,
+never the run's as-of.

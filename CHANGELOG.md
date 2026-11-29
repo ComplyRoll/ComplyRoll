@@ -2,6 +2,14 @@
 
 All notable project changes will be documented here.
 
+## Unreleased
+
+### Changed
+
+- Documents only: the README's "What it does" section is six lines, and its table of surfaces
+  and its list of what a result does not mean move, unchanged, to the top of `docs/CLI.md` as "At
+  a glance". The README gains a "Follow along" section with the project page and site links.
+
 ## 0.6.0a0 - 2026-11-28
 
 ### Added

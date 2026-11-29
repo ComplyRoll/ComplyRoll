@@ -57,42 +57,24 @@ hold, planned reductions that passed, the reporting clocks, and the Python API.
 
 ## What it does
 
-| Surface | What it does |
-|---|---|
-| CKLB, CKL, XCCDF, ARF, SARIF, HDF, and CycloneDX files | Become immutable observations with the artifact digest, parser identity, and timestamps |
-| `complyroll report vdt\|avi\|historical` | Compiles the Vulnerability Detail, Accepted Vulnerability Information, or Historical VER Activity report, with a Markdown twin rendered from the same records |
-| `complyroll validate REPORT --schema KIND` | Validates a report offline against the pinned official schema, with a JSON Pointer for each failure |
-| `--kev FILE` | Matches each record's CVE identifiers to a CISA KEV catalog the operator supplies and carries its due date as the `VDR-TFR-KEV` clock, without fetching anything |
-| `--inventory FILE` | Shows when detection last reached each resource the operator declares |
-| `--changes FILE`, `complyroll changes pending` | Shows whether detection reached each resource a declared change touched, and writes the resources still waiting as a document for the pipeline that owns the scanner |
-| `--reporting FILE` | Measures the `VER-TFR-MHR` monthly report and `VER-TFR-MRH` historical data cadence from the deliveries the operator declares, publishes every reporting cycle that lapsed, and warns about one still open |
-| `--record-failed-imports` | Records an artifact that cannot be parsed or holds no usable content, or a failed scanner invocation, as a vulnerability case of its own (`VDR-CSO-FAV`), and exits 3 |
-| `--record-coverage-gaps`, `complyroll cases coverage` | Record coverage windows that closed with no verification as vulnerability cases (`VDR-CSO-FAV`), on a report run or into a store, and exit 3 |
-| `--record-change-gaps`, `complyroll cases changes` | Record change windows that closed with no verification as vulnerability cases (`VDR-CSO-FAV`), one per change, on a report run or into a store, and exit 3 |
-| `complyroll cases response-gaps` | Records a remediation a later scan contradicts and a planned reduction that passed unrecorded, which every report also warns about, a case whose detection time was not attested in time, and with `--reporting FILE` each reporting cycle that fell due with no delivery declared, as system observations (`VDR-CSO-FAV`) in a store; each reaches the next report from the store that compiles (one refuses while a record lacks a detection time) and becomes a case at the next `cases correlate`. Exits 3 when it records one, 0 when it records none, a rerun included |
-| `complyroll ingest`, `cases`, and `report --db` | Record the same work as append-only history and rebuild each report from it, byte-identical to the stateless report |
-| `complyroll changes record` | Records each declared change in a store as history, for `report --db`, `changes pending --db`, and `cases changes` to read back |
-| `complyroll store verify --db STORE` | Audits an event store's bytes and its domain, and exits non-zero on any fault |
-| `stigroll FILE...` | The predecessor STIG roll-up, rebuilt on the hardened adapters and locked to its original output |
-| `complyroll.adapters`, `.policy`, `.schemas`, `.store` | Ingest an artifact, calculate a deadline with its rule provenance, validate a report, or open the event store from Python |
+- Ingests CKLB, CKL, XCCDF, ARF, SARIF, HDF, and CycloneDX files as immutable observations that
+  keep the artifact digest, parser identity, and timestamps.
+- Compiles the Vulnerability Detail, Accepted Vulnerability Information, and Historical VER
+  Activity reports, each with a Markdown twin from the same records, and validates a report
+  offline against the pinned official schema.
+- Reads every clock from a source it names: response deadlines from the pinned FedRAMP rules
+  dataset and the KEV due date from a CISA catalog the operator supplies. It measures the two
+  reporting cadences against the deliveries the operator declares.
+- Shows when detection last reached each resource the operator declares, and whether it reached
+  each resource a declared change touched.
+- Records a gap in detection or response as a case of its own when asked, such as a failed
+  import, a coverage or change window that closed with no verification, a remediation a later
+  scan contradicts, or a planned reduction or reporting cycle that passed unrecorded.
+- Keeps the same work as append-only history, rebuilds each report from it byte-identical to the
+  stateless one, and audits the store with `store verify`.
 
-Every command, flag, and exit status: [`docs/CLI.md`][cli].
-
-What a result does not mean:
-
-- A coverage gap or a change gap records that no verification reached a resource in time, not that
-  the resource is vulnerable.
-- A SARIF log with no results ingests as a PASS observation of the scope it names. That is evidence
-  that the tool ran, not that the scope is clean.
-- A CycloneDX SBOM with no vulnerability records, or an empty list, ingests as a NOT_REVIEWED
-  observation of its subject. An inventory is not a detection, and a standalone VEX document is
-  refused.
-- A current reporting clock measures the delivery the operator declares, not the report's content
-  or who received it. A provider that passes no reporting log is not measured.
-- A response gap is a record about the response process: a remediation a later scan contradicts,
-  or a step that passed its time unrecorded. ComplyRoll never changes a case's disposition
-  because of one.
-- A scanner pass may support a Key Security Indicator (KSI). It does not prove the complete KSI.
+[`docs/CLI.md`][cli] has every surface in one table, what a result does not mean, and every
+command, flag, and exit status.
 
 ## Status
 
@@ -142,8 +124,8 @@ advisory work on an offering bars assessing that offering for two years.
 ## Documentation
 
 - [`examples/README.md`][examples]: worked runs on the synthetic fixtures, Python API included
-- [`docs/CLI.md`][cli]: every command and flag, the exit status of each, and a worked example that
-  writes a change file from `git log`
+- [`docs/CLI.md`][cli]: every surface at a glance, what a result does not mean, every command and
+  flag, the exit status of each, and a worked example that writes a change file from `git log`
 - [`examples/ci/`][examples-ci]: a reference GitHub Actions workflow and gate
 - [`docs/BUILD_PLAN.md`][build-plan]: phased implementation plan and exit criteria
 - [`docs/ARCHITECTURE.md`][architecture]: system boundaries and component design
@@ -169,6 +151,13 @@ provenance and license.
 [`CONTRIBUTING.md`][contributing] covers the development setup and the Developer Certificate of
 Origin sign-off every commit carries. Report a vulnerability privately, as
 [`SECURITY.md`][security-policy] describes, rather than in a public issue.
+
+## Follow along
+
+<img src="https://raw.githubusercontent.com/ComplyRoll/ComplyRoll/main/assets/complyroll-mark-64.png" width="20" align="top" alt=""> Project page: <https://ktalons.github.io/projects/complyroll/><br>
+<img src="https://raw.githubusercontent.com/ComplyRoll/ComplyRoll/main/assets/complyroll-mark-64.png" width="20" align="top" alt=""> Blog posts as each phase ships: <https://ktalons.github.io/blog/><br>
+<img src="https://raw.githubusercontent.com/ComplyRoll/ComplyRoll/main/assets/complyroll-mark-64.png" width="20" align="top" alt=""> Main site: <https://ktalons.github.io/><br>
+<img src="https://raw.githubusercontent.com/ComplyRoll/ComplyRoll/main/assets/complyroll-mark-64.png" width="20" align="top" alt=""> LinkedIn: <https://www.linkedin.com/in/ta1ons/>
 
 ## License and disclaimer
 

@@ -9,6 +9,45 @@ it with `--db` ([ADR 0008](decisions/0008-persisted-history-and-event-sourced-re
 This page names `--db`'s argument `STORE` and an instant `T`, such as `2026-10-01T00:00:00Z`;
 `--help` prints the same two as `PATH` and `RFC3339`.
 
+## At a glance
+
+| Surface | What it does |
+|---|---|
+| CKLB, CKL, XCCDF, ARF, SARIF, HDF, and CycloneDX files | Become immutable observations with the artifact digest, parser identity, and timestamps |
+| `complyroll report vdt\|avi\|historical` | Compiles the Vulnerability Detail, Accepted Vulnerability Information, or Historical VER Activity report, with a Markdown twin rendered from the same records |
+| `complyroll validate REPORT --schema KIND` | Validates a report offline against the pinned official schema, with a JSON Pointer for each failure |
+| `--kev FILE` | Matches each record's CVE identifiers to a CISA KEV catalog the operator supplies and carries its due date as the `VDR-TFR-KEV` clock, without fetching anything |
+| `--inventory FILE` | Shows when detection last reached each resource the operator declares |
+| `--changes FILE`, `complyroll changes pending` | Shows whether detection reached each resource a declared change touched, and writes the resources still waiting as a document for the pipeline that owns the scanner |
+| `--reporting FILE` | Measures the `VER-TFR-MHR` monthly report and `VER-TFR-MRH` historical data cadence from the deliveries the operator declares, publishes every reporting cycle that lapsed, and warns about one still open |
+| `--record-failed-imports` | Records an artifact that cannot be parsed or holds no usable content, or a failed scanner invocation, as a vulnerability case of its own (`VDR-CSO-FAV`), and exits 3 |
+| `--record-coverage-gaps`, `complyroll cases coverage` | Record coverage windows that closed with no verification as vulnerability cases (`VDR-CSO-FAV`), on a report run or into a store, and exit 3 |
+| `--record-change-gaps`, `complyroll cases changes` | Record change windows that closed with no verification as vulnerability cases (`VDR-CSO-FAV`), one per change, on a report run or into a store, and exit 3 |
+| `complyroll cases response-gaps` | Records a remediation a later scan contradicts and a planned reduction that passed unrecorded, which every report also warns about, a case whose detection time was not attested in time, and with `--reporting FILE` each reporting cycle that fell due with no delivery declared, as system observations (`VDR-CSO-FAV`) in a store; each reaches the next report from the store that compiles (one refuses while a record lacks a detection time) and becomes a case at the next `cases correlate`. Exits 3 when it records one, 0 when it records none, a rerun included |
+| `complyroll ingest`, `cases`, and `report --db` | Record the same work as append-only history and rebuild each report from it, byte-identical to the stateless report |
+| `complyroll changes record` | Records each declared change in a store as history, for `report --db`, `changes pending --db`, and `cases changes` to read back |
+| `complyroll store verify --db STORE` | Audits an event store's bytes and its domain, and exits non-zero on any fault |
+| `stigroll FILE...` | The predecessor STIG roll-up, rebuilt on the hardened adapters and locked to its original output |
+| `complyroll.adapters`, `.policy`, `.schemas`, `.store` | Ingest an artifact, calculate a deadline with its rule provenance, validate a report, or open the event store from Python |
+
+### What a result does not mean
+
+- A coverage gap or a change gap records that no verification reached a resource in time, not that
+  the resource is vulnerable.
+- A SARIF log with no results ingests as a PASS observation of the scope it names. That is evidence
+  that the tool ran, not that the scope is clean.
+- A CycloneDX SBOM with no vulnerability records, or an empty list, ingests as a NOT_REVIEWED
+  observation of its subject. An inventory is not a detection, and a standalone VEX document is
+  refused.
+- A current reporting clock measures the delivery the operator declares, not the report's content
+  or who received it. A provider that passes no reporting log is not measured.
+- A response gap is a record about the response process: a remediation a later scan contradicts,
+  or a step that passed its time unrecorded. ComplyRoll never changes a case's disposition
+  because of one.
+- A scanner pass may support a Key Security Indicator (KSI). It does not prove the complete KSI.
+
+## Commands
+
 | Command | What it does |
 |---|---|
 | `complyroll report vdt ARTIFACT... --class C --package-uri URI --from T --to T [--evaluations FILE] [--kev FILE] [--inventory FILE] [--changes FILE] [--reporting FILE] [--detected-at T] [--record-failed-imports] [--record-coverage-gaps] [--record-change-gaps] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Compiles CKLB, CKL, XCCDF, ARF, SARIF, HDF, and CycloneDX JSON files into an official-format Vulnerability Detail Report (`VER-RPT-VDT`): open findings grouped into vulnerabilities with stable tracking ids, class-aware deadlines with rule ids and force, overdue flags with explanations, and a Markdown twin rendered from the same records. With `--kev`, a CISA Known Exploited Vulnerabilities catalog the operator supplies, each record also carries the KEV clock `VDR-TFR-KEV` sets from that catalog's due dates. With `--inventory`, an information resource inventory the operator supplies, every report also carries the coverage evidence described under Coverage against an inventory below. With `--changes`, which needs `--inventory`, a change file the operator supplies, every report also carries the detection status of each declared change described under Declared changes below. With `--record-failed-imports`, an artifact that cannot be parsed or holds no usable content no longer stops the run: it, and any log that reports a failed scanner invocation, becomes a system observation and a vulnerability of its own (`VDR-CSO-FAV`, ADR 0014), and the command writes the report and exits 3. A file that cannot be read, an unsupported or rejected format, a duplicate observation identity, a partial reading, or an unclassified error code still stops the run (ADR 0014 Decision 2). With `--record-coverage-gaps`, which needs `--inventory`, each coverage window that closed with no verification becomes a system observation and a vulnerability too (`VDR-CSO-FAV`, ADR 0015), and the command writes the report and exits 3; Coverage against an inventory below has the details. With `--record-change-gaps`, which needs `--changes`, each change window that closed with no verification becomes a system observation too, and the windows of one change one vulnerability (`VDR-CSO-FAV`, ADR 0018), and the command writes the report and exits 3; Change gaps as cases below has the details. A SARIF run that reports no results under a successful invocation is not a failure: it imports as one PASS observation of the scope it names, with or without the flag, and is never proof that the scope is free of vulnerabilities (ADR 0015). CycloneDX documents below says what each kind of SBOM yields and which ones stop the run. Validated against the bundled official schema before anything is written |

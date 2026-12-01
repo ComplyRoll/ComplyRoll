@@ -1,5 +1,7 @@
 # Security policy
 
+[![Report a vulnerability](https://img.shields.io/badge/security-report_a_vulnerability-d73a49?logo=github)](https://github.com/ComplyRoll/ComplyRoll/security/advisories/new)
+
 ## Reporting a vulnerability
 
 Please do not open a public issue for a security problem.

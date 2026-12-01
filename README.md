@@ -4,6 +4,7 @@
 [![Python][python-badge]][pypi]
 [![License][license-badge]][license]
 [![CI][ci-badge]][ci]
+[![Report a vulnerability][report-badge]][report]
 
 **A local-first evidence compiler for FedRAMP® 20x Vulnerability Detection and Response (VDR).**
 
@@ -182,6 +183,7 @@ recognition rules, advisory work on an offering bars assessing that offering for
 - [`docs/CLI.md`][cli]: every surface at a glance, what a result does not mean, every command and
   flag, the exit status of each, and a worked example that writes a change file from `git log`
 - [`examples/ci/`][examples-ci]: a reference GitHub Actions workflow and gate
+- [`docs/README.md`][docs-index]: every page in the repository, in one index
 
 <details>
 <summary>Design, reference, and project records</summary>
@@ -215,8 +217,9 @@ provenance and license.
 ## Contributing and security
 
 [`CONTRIBUTING.md`][contributing] covers the development setup and the Developer Certificate of
-Origin sign-off every commit carries. Report a vulnerability privately, as
-[`SECURITY.md`][security-policy] describes, rather than in a public issue.
+Origin sign-off every commit carries. Report a vulnerability privately through the
+[advisory form][report], as [`SECURITY.md`][security-policy] describes, rather than in a public
+issue.
 
 ## Follow along
 
@@ -244,6 +247,7 @@ Program Management Office.
 [python-badge]: https://img.shields.io/pypi/pyversions/complyroll
 [license-badge]: https://img.shields.io/badge/license-Apache--2.0-blue.svg
 [ci-badge]: https://github.com/ComplyRoll/ComplyRoll/actions/workflows/ci.yml/badge.svg
+[report-badge]: https://img.shields.io/badge/security-report_a_vulnerability-d73a49?logo=github
 [pypi]: https://pypi.org/project/complyroll/
 [ci]: https://github.com/ComplyRoll/ComplyRoll/actions/workflows/ci.yml
 [adr-0008]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/decisions/0008-persisted-history-and-event-sourced-rebuild.md
@@ -258,10 +262,12 @@ Program Management Office.
 [data-model]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/DATA_MODEL.md
 [data-readme]: https://github.com/ComplyRoll/ComplyRoll/blob/main/src/complyroll/data/README.md
 [decisions]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/decisions/README.md
+[docs-index]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/README.md
 [examples]: https://github.com/ComplyRoll/ComplyRoll/blob/main/examples/README.md
 [examples-ci]: https://github.com/ComplyRoll/ComplyRoll/blob/main/examples/ci/README.md
 [license]: https://github.com/ComplyRoll/ComplyRoll/blob/main/LICENSE
 [mapping]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/FEDRAMP_2026_MAPPING.md
 [notice]: https://github.com/ComplyRoll/ComplyRoll/blob/main/NOTICE
+[report]: https://github.com/ComplyRoll/ComplyRoll/security/advisories/new
 [security-design]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/SECURITY.md
 [security-policy]: https://github.com/ComplyRoll/ComplyRoll/blob/main/SECURITY.md

@@ -467,8 +467,9 @@ class ValidateExitTests(unittest.TestCase):
         lines = err.splitlines()
         self.assertGreater(len(lines), 1)
         self.assertEqual(error_lines(err), [])
-        self.assertTrue(lines[-1].startswith("schema: "), lines[-1])
-        for line in lines[:-1]:
+        self.assertTrue(lines[-2].startswith("schema: "), lines[-2])
+        self.assertTrue(lines[-1].startswith("definitions: "), lines[-1])
+        for line in lines[:-2]:
             self.assertRegex(line, r"^\S+: \S+: ")
 
     def test_an_error_inside_the_extension_is_never_read(self) -> None:

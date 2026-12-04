@@ -1976,13 +1976,23 @@ def _run_validate(args: argparse.Namespace) -> int:
 
     provenance = result.provenance
     summary = f"{provenance.schema_id} {provenance.schema_version} {provenance.schema_sha256}"
+    # The verdict also depends on the Common Definitions document the report schema
+    # resolves into, which can move while the schema line stays byte-identical, so it
+    # gets its own line after the unchanged first one, with the bundle commit last.
+    definitions = result.definitions
+    definitions_line = (
+        f"definitions: {definitions.schema_id} {definitions.schema_version} "
+        f"{definitions.schema_sha256} {definitions.commit}"
+    )
     if result.is_valid:
         _say(f"valid: {summary}")
+        _say(definitions_line)
         return 0
     for issue in result.issues:
         location = issue.instance_pointer or "<root>"
         _say(f"{location}: {issue.validator}: {issue.message}", file=stderr)
     _say(f"schema: {summary}", file=stderr)
+    _say(definitions_line, file=stderr)
     return 1
 
 

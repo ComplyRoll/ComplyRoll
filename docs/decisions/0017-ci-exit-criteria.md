@@ -527,3 +527,36 @@ exit code (I3).
 ADR 0020's section of 2026-11-28 adds a fourth response gap, the lapsed reporting cycle, recorded
 by `cases response-gaps --reporting FILE`, so exit 3 now means a system-generated record of any of
 seven kinds; no place it comes from is added, and `report --db` still answers 0 or 1.
+
+## Amendment 2026-12-03: `validate` names the definitions behind its verdict
+
+`complyroll validate` prints a second provenance line after the first, on the same stream:
+`definitions: ID VERSION SHA256 COMMIT`, naming the Common Definitions document every report
+schema resolves into and the `FedRAMP/schemas` commit of the bundle. Decision 1's `validate` row
+now reads `valid: ID VERSION SHA256`, then that line, for exit 0; on exit 1 the line follows
+`schema: ID VERSION SHA256` on standard error, after the issue lines. The `valid:` and `schema:`
+lines are byte-identical to before, no exit code moves, and a report that cannot be read, is too
+large or is malformed still gets one `error:` line and neither provenance line. The definitions
+document is the one the report schema's `$ref`s resolve into, found by following them and
+matching `$id`, never by manifest name; a schema where that is not exactly one document is
+refused.
+
+That reading is static, and a static reading is not a JSON Schema resolver: a nested `$id`, an
+anchor, a dynamic reference or a reference parked where no validator looks can make the two
+disagree. The claim is therefore held for the pinned bundle only, and by measurement: a test
+validates the official examples and every `vdt-`, `avi-` and `historical-` golden through a
+registry that starts with the report schema alone and records each document the validator
+fetches, and requires that to be exactly the document the line names. A re-pin that makes the
+validator fetch something else for those reports fails that test; one whose difference only a
+report the goldens do not exercise would reach is not caught by it. A general guard that
+refused such constructs at load was considered and dropped, because it could not match a
+resolver's reading in every case and it refused valid schemas.
+
+The reason is the re-pin of 2026-11-29 (ADR 0006 amendment). The three report schemas stayed at
+`0.1.1` with the same digest while Common Definitions moved from `0.3.0` to `0.4.2`, and a
+document whose rating is `0` changed from invalid to valid. The provenance on the one line
+`validate` printed was the same under both pins, so it could not say which bundle a verdict was
+reached under. A reader that
+takes the last token of the whole output as the schema digest now reads the commit; the `valid:`
+or `schema:` line is the stable place to read it. The reference gate reads exit codes only
+(Decision 6) and is unchanged.

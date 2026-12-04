@@ -9,6 +9,7 @@ from datetime import datetime
 from importlib.resources import files
 from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import urldefrag, urljoin
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
@@ -186,6 +187,46 @@ class SchemaBundle:
         """Return the immutable, network-free reference registry."""
 
         return self._registry
+
+    def definitions_of(self, name: str) -> SchemaDocument:
+        """Return the one other document the named schema's `$ref`s resolve into.
+
+        The answer is read from the references themselves, followed transitively and
+        matched by `$id`, never from a manifest name. Anything other than exactly one
+        document is refused.
+
+        A static reading is not a JSON Schema resolver: nested `$id`s, anchors and
+        dynamic references can make the validator fetch something else. For the pinned
+        bundle a test records every document the validator fetches while it checks the
+        official examples and each report golden, and requires the two to agree; a
+        re-pin that changes what those reports fetch fails it, while a difference only
+        other reports would reach is not caught. A caller loading another bundle gets no
+        such proof.
+        """
+
+        root = self.document(name)
+        by_id = {document.entry.schema_id: document for document in self.documents}
+        reached: set[str] = set()
+        pending = [root]
+        while pending:
+            current = pending.pop()
+            for _, reference in _iter_references(current.schema):
+                target = urldefrag(urljoin(current.entry.schema_id, reference)).url
+                if target == root.entry.schema_id or target in reached:
+                    continue
+                document = by_id.get(target)
+                if document is None:  # Ruled out when the bundle was loaded.
+                    raise SchemaResolutionError(
+                        f"schema {name!r} refers to {target!r}, which the bundle lacks"
+                    )
+                reached.add(target)
+                pending.append(document)
+        if len(reached) != 1:
+            raise SchemaDefinitionError(
+                f"schema {name!r} resolves into {len(reached)} other documents; "
+                "exactly one definitions document is expected"
+            )
+        return by_id[reached.pop()]
 
 
 def load_bundled_schema_manifest() -> SchemaBundleManifest:

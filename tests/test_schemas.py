@@ -9,6 +9,11 @@ import unittest
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from urllib.parse import urldefrag
+
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT202012
 
 from complyroll.policy import source as policy_source
 from complyroll.policy.source import PolicySourceError
@@ -96,6 +101,135 @@ class SchemaSourceTests(unittest.TestCase):
             self.assertEqual(document.content_sha256, document.entry.sha256)
             self.assertEqual(document.schema["$id"], document.entry.schema_id)
             self.assertEqual(document.schema["$schemaVersion"], document.entry.version)
+
+    def test_definitions_are_found_by_reference_not_by_manifest_name(self) -> None:
+        # Swap two manifest names: the definitions a report schema resolves into must
+        # still be the document its `$ref`s point at, whatever the manifest calls it.
+        swap = {
+            COMMON_DEFINITIONS_NAME: ReportSchema.HISTORICAL_ACTIVITY.value,
+            ReportSchema.HISTORICAL_ACTIVITY.value: COMMON_DEFINITIONS_NAME,
+        }
+        renamed = replace(
+            self.bundle,
+            documents=tuple(
+                replace(document, entry=replace(document.entry, name=swap[document.entry.name]))
+                if document.entry.name in swap
+                else document
+                for document in self.bundle.documents
+            ),
+        )
+        definitions = self.bundle.document(COMMON_DEFINITIONS_NAME)
+        for kind in (ReportSchema.VULNERABILITY_DETAIL, ReportSchema.ACCEPTED_VULNERABILITY):
+            with self.subTest(kind=kind.value):
+                found = renamed.definitions_of(kind.value)
+                self.assertEqual(found.entry.schema_id, definitions.entry.schema_id)
+                self.assertEqual(found.content_sha256, definitions.content_sha256)
+                result = validate_report(renamed, kind, {})
+                self.assertEqual(result.definitions.schema_id, definitions.entry.schema_id)
+                self.assertEqual(result.definitions.schema_sha256, definitions.content_sha256)
+
+    def test_a_schema_that_resolves_into_no_other_document_is_refused(self) -> None:
+        with self.assertRaisesRegex(SchemaDefinitionError, "resolves into 0 other documents"):
+            self.bundle.definitions_of(COMMON_DEFINITIONS_NAME)
+
+    def test_the_named_definitions_are_what_the_validator_fetches_for_every_golden(
+        self,
+    ) -> None:
+        # The proof behind the `definitions:` line (ADR 0017 amendment 2026-12-03): the
+        # validator starts from a registry holding only the report schema, and every
+        # other document it needs is handed over by a recorder. Over the official
+        # examples and every report golden on disk (found by prefix, so a new golden
+        # joins without an edit), what it fetched must be exactly the document
+        # `definitions_of` names.
+        by_id = {
+            document.entry.schema_id: DRAFT202012.create_resource(document.schema)
+            for document in self.bundle.documents
+        }
+        prefixes = {
+            "vdt-": ReportSchema.VULNERABILITY_DETAIL,
+            "avi-": ReportSchema.ACCEPTED_VULNERABILITY,
+            "historical-": ReportSchema.HISTORICAL_ACTIVITY,
+        }
+        examples = json.loads(GOLDEN.read_text(encoding="utf-8"))
+        instances = [(kind, kind.value, examples[kind.value]) for kind in ReportSchema]
+        for path in sorted((TEST_ROOT / "golden").glob("*.json")):
+            for prefix, kind in prefixes.items():
+                if path.name.startswith(prefix):
+                    instances.append(
+                        (kind, path.name, json.loads(path.read_text(encoding="utf-8")))
+                    )
+        self.assertGreaterEqual(len(instances), 3 + len(COMPILED_GOLDENS))
+        for kind, label, instance in instances:
+            with self.subTest(golden=label):
+                fetched: set[str] = set()
+
+                def record(uri: str, fetched: set[str] = fetched) -> Resource[object]:
+                    target = urldefrag(uri).url
+                    fetched.add(target)
+                    return by_id[target]
+
+                document = self.bundle.document(kind.value)
+                registry = Registry(retrieve=record).with_resource(  # type: ignore[call-arg]
+                    document.entry.schema_id, DRAFT202012.create_resource(document.schema)
+                )
+                validator = Draft202012Validator(
+                    document.schema,
+                    registry=registry,
+                    format_checker=Draft202012Validator.FORMAT_CHECKER,
+                )
+                self.assertEqual(list(validator.iter_errors(instance)), [])
+                self.assertEqual(fetched, {self.bundle.definitions_of(kind.value).entry.schema_id})
+
+    def _synthetic(self, schemas: dict[str, dict[str, object]]) -> schema_source.SchemaBundle:
+        # Only the parts `definitions_of` reads: names, `$id`s and schema text.
+        template = self.bundle.documents[0]
+        documents = tuple(
+            replace(
+                template,
+                entry=replace(template.entry, name=name, schema_id=str(schema["$id"])),
+                _content=json.dumps(schema).encode("utf-8"),
+            )
+            for name, schema in schemas.items()
+        )
+        return replace(self.bundle, documents=documents)
+
+    def test_a_schema_that_resolves_into_two_documents_is_refused(self) -> None:
+        bundle = self._synthetic(
+            {
+                "root": {
+                    "$id": "https://example.invalid/root.json",
+                    "properties": {
+                        "a": {"$ref": "a.json#/$defs/x"},
+                        "b": {"$ref": "https://example.invalid/b.json"},
+                    },
+                },
+                "a": {"$id": "https://example.invalid/a.json"},
+                "b": {"$id": "https://example.invalid/b.json"},
+            }
+        )
+        with self.assertRaisesRegex(SchemaDefinitionError, "resolves into 2 other documents"):
+            bundle.definitions_of("root")
+
+    def test_definitions_are_followed_through_the_documents_they_reach(self) -> None:
+        schemas: dict[str, dict[str, object]] = {
+            "root": {"$id": "https://example.invalid/root.json", "$ref": "a.json"},
+            "a": {"$id": "https://example.invalid/a.json", "$ref": "b.json#/$defs/y"},
+            "b": {"$id": "https://example.invalid/b.json", "$ref": "#/$defs/z"},
+        }
+        with self.assertRaisesRegex(SchemaDefinitionError, "resolves into 2 other documents"):
+            self._synthetic(schemas).definitions_of("root")
+        # A cycle back to the root stops the walk; the one document reached is named.
+        schemas["a"] = {"$id": "https://example.invalid/a.json", "$ref": "root.json"}
+        del schemas["b"]
+        found = self._synthetic(schemas).definitions_of("root")
+        self.assertEqual(found.entry.schema_id, "https://example.invalid/a.json")
+
+    def test_a_reference_the_bundle_lacks_is_refused(self) -> None:
+        bundle = self._synthetic(
+            {"root": {"$id": "https://example.invalid/root.json", "$ref": "missing.json"}}
+        )
+        with self.assertRaisesRegex(SchemaResolutionError, "missing.json"):
+            bundle.definitions_of("root")
 
     def test_schema_objects_are_defensively_reparsed(self) -> None:
         document = self.bundle.document(COMMON_DEFINITIONS_NAME)

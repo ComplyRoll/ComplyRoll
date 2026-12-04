@@ -59,6 +59,7 @@ from complyroll.history import (
 )
 from complyroll.models import Observation
 from complyroll.reports import records as records_module
+from complyroll.schemas import validation as validation_module
 from complyroll.store import MAX_EVENT_JSON_BYTES, EventRecord, NewEvent, SQLiteEventStore
 from complyroll.terminal import terminal_text
 
@@ -1560,8 +1561,9 @@ class ValidateCommandTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(err, "")
         self.assertTrue(out.startswith("valid: https://fedramp.gov/schemas/"))
-        self.assertIn("0.1.1", out)
-        self.assertEqual(len(out.strip().split()[-1]), 64)
+        first_line = out.splitlines()[0]
+        self.assertIn(" 0.1.1 ", first_line)
+        self.assertEqual(len(first_line.split()[-1]), 64)
 
     def test_an_invalid_report_lists_every_issue_and_the_provenance(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -1575,6 +1577,72 @@ class ValidateCommandTests(unittest.TestCase):
             self.assertIn("required", err)
             self.assertIn("certificationPackageOverviewUri", err)
             self.assertIn("schema: https://fedramp.gov/schemas/", err)
+
+    def test_validate_names_the_common_definitions_that_decided_the_verdict(self) -> None:
+        # The report schemas sit at 0.1.1 under every pin since 2026-06-24, so the schema
+        # line alone cannot tell two verdicts apart; the definitions line can (ADR 0017
+        # amendment 2026-12-03). Every kind, both paths, each line exact.
+        manifest = json.loads(
+            (REPO_ROOT / "src/complyroll/data/fedramp-ver-schemas-source.json").read_text("utf-8")
+        )
+        entries = {entry["name"]: entry for entry in manifest["schemas"]}
+
+        def provenance(name: str) -> str:
+            entry = entries[name]
+            return f"{entry['id']} {entry['version']} {entry['sha256']}"
+
+        definitions = f"definitions: {provenance('common-definitions')} {manifest['commit']}"
+        goldens = {
+            "vulnerability-detail": "vdt-fixtures.json",
+            "accepted-vulnerability": "avi-fixtures.json",
+            "historical-activity": "historical-fixtures.json",
+        }
+        for kind, golden in goldens.items():
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory:
+                invalid = Path(directory) / "invalid.json"
+                invalid.write_text("{}", encoding="utf-8")
+                valid_run = run(["validate", str(GOLDEN / golden), "--schema", kind])
+                invalid_run = run(["validate", str(invalid), "--schema", kind])
+
+                code, out, err = valid_run
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(out.splitlines(), [f"valid: {provenance(kind)}", definitions])
+
+                code, out, err = invalid_run
+                self.assertEqual((code, out), (1, ""))
+                lines = err.splitlines()
+                self.assertGreater(len(lines), 2)
+                self.assertEqual(lines[-2:], [f"schema: {provenance(kind)}", definitions])
+
+    def test_validate_prints_the_definitions_the_validator_returned(self) -> None:
+        # The line is read from the result, never composed from constants.
+        real = validation_module.validate_bundled_report_bytes
+        moved = validation_module.SchemaProvenance(
+            repository="https://example.invalid/schemas",
+            commit="0" * 40,
+            schema_id="https://example.invalid/definitions.json",
+            schema_version="9.9.9",
+            schema_sha256="f" * 64,
+        )
+
+        def fake(report_schema, content):  # type: ignore[no-untyped-def]
+            return replace(real(report_schema, content), definitions=moved)
+
+        with patch("complyroll.cli.validate_bundled_report_bytes", fake):
+            code, out, err = run(
+                [
+                    "validate",
+                    str(GOLDEN / "vdt-fixtures.json"),
+                    "--schema",
+                    "vulnerability-detail",
+                ]
+            )
+
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(
+            out.splitlines()[1],
+            f"definitions: https://example.invalid/definitions.json 9.9.9 {'f' * 64} {'0' * 40}",
+        )
 
     def test_a_malformed_report_exits_one(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

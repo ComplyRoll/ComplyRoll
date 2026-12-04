@@ -14,6 +14,7 @@ from complyroll.jsonsource import parse_json_source
 
 from .source import (
     SchemaBundle,
+    SchemaDocument,
     SchemaResolutionError,
     load_bundled_schema_bundle,
 )
@@ -52,9 +53,19 @@ class SchemaValidationIssue:
 
 @dataclass(frozen=True, slots=True)
 class SchemaValidationResult:
+    """One report's verdict and the two documents it can rest on.
+
+    `provenance` names the report schema; `definitions` names the one document its
+    `$ref`s resolve into (Common Definitions), found by following the references, not
+    by manifest name (`SchemaBundle.definitions_of`). A verdict can change when
+    only the second moves (a rating of 0 is refused on 0.3.0 and valid on 0.4.1), so a
+    caller that reports the verdict must name both.
+    """
+
     report_schema: ReportSchema
     provenance: SchemaProvenance
     issues: tuple[SchemaValidationIssue, ...]
+    definitions: SchemaProvenance
 
     @property
     def is_valid(self) -> bool:
@@ -108,17 +119,22 @@ def validate_report(
             f"schema {report_schema.value!r} attempted an unavailable reference"
         ) from exc
 
-    manifest = bundle.manifest
     return SchemaValidationResult(
         report_schema=report_schema,
-        provenance=SchemaProvenance(
-            repository=manifest.repository,
-            commit=manifest.commit,
-            schema_id=document.entry.schema_id,
-            schema_version=document.entry.version,
-            schema_sha256=document.content_sha256,
-        ),
+        provenance=_provenance(bundle, document),
         issues=issues,
+        definitions=_provenance(bundle, bundle.definitions_of(report_schema.value)),
+    )
+
+
+def _provenance(bundle: SchemaBundle, document: SchemaDocument) -> SchemaProvenance:
+    manifest = bundle.manifest
+    return SchemaProvenance(
+        repository=manifest.repository,
+        commit=manifest.commit,
+        schema_id=document.entry.schema_id,
+        schema_version=document.entry.version,
+        schema_sha256=document.content_sha256,
     )
 
 

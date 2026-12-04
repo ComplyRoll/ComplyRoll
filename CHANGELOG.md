@@ -6,6 +6,17 @@ All notable project changes will be documented here.
 
 ### Changed
 
+- `complyroll validate` prints a second provenance line, `definitions: <id> <version> <sha256>
+  <commit>`, naming the Common Definitions document and the `FedRAMP/schemas` commit the verdict
+  was reached under: on standard output after `valid:`, on standard error after `schema:`. The
+  `valid:` and `schema:` lines are unchanged. They were the only provenance printed, and the
+  values they carry are the same under every pin since the report schemas stayed at `0.1.1`,
+  while a verdict can turn on Common Definitions alone. The definitions document is the one the report schema's
+  references resolve into, found by following them, never by manifest name; a test proves it
+  against what the validator fetches for the official examples and every report golden, for the
+  pinned bundle only (ADR 0017 amendment 2026-12-03). A parser that took
+  the last token of the whole output as the schema digest now reads the commit; read the
+  `valid:` or `schema:` line instead.
 - The rules dataset now pins `FedRAMP/rules` commit `64fa7695`, dataset version `2026.11.02.01`
   (ADR 0005 amendment), and the report-schema bundle pins `FedRAMP/schemas` commit `8fe79fa5`,
   which carries Common Definitions `0.4.2` (ADR 0006 amendment); the three report schemas are

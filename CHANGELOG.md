@@ -6,6 +6,24 @@ All notable project changes will be documented here.
 
 ### Changed
 
+- The rules dataset now pins FedRAMP release `CR26.v33`, `FedRAMP/rules` commit `43e916b3`
+  (dataset version `33`, baseline `CR26`, last updated 2026-12-03). For Class B and Class C
+  the selected rules are the same 36 each, and no force, timeframe, or PAIN matrix entry moved;
+  ten selected statements changed wording, which no report prints. Every report's provenance
+  moves to the new commit, digest, version, and date.
+  The manifest gains `dataset_baseline`, which the loader checks against the dataset's
+  `info.meta.baseline`. The `rulesSource` block, and the change block's `provenance`, gain
+  `datasetBaseline` (`CR26`) beside `datasetVersion`, which keeps its key and now holds `33`,
+  as does the `provenance` of the detection request `complyroll changes pending` writes
+  (`schemaVersion` still 1), and the Markdown provenance line now
+  reads `(release CR26.v33, updated 2026-12-03)` where it read `(version ..., updated ...)`; a
+  parser of that line must read the new form. A dataset that states no baseline is shown by
+  its version as before.
+  Refused, newly: a rule left with a timeframe range and no unit and no single number, once
+  read as having no timeframe; and a dataset or manifest whose baseline is null, blank, or not
+  text. What a coverage, change, or reporting clock does when its rule is not applicable to the
+  class is deferred to Class A support, since every such marker in this release is for Class A
+  (ADR 0005 amendment 2026-12-06).
 - The policy selector reads a `varies_by_class` entry as an override of its rule, the shape
   `FedRAMP/rules` adopted at commit `43e916b3` (dataset version `33`), and still reads the
   older full copy per class. A class entry replaces only the fields it carries and inherits the
@@ -19,7 +37,8 @@ All notable project changes will be documented here.
   and a timeframe given both as a single number and as a range, which is stricter than the
   upstream source schema at `43e916b3`. An explicit `"varies_by_class": null`, once read as
   absent, is refused too.
-  The pinned dataset is unchanged, and on it no selected rule, deadline, or report moves (ADR
+  That change did not move the pinned dataset, and on it no selected rule, deadline, or report
+  moved (ADR
   0005 amendment 2026-12-05).
 - `complyroll validate` prints a second provenance line, `definitions: <id> <version> <sha256>
   <commit>`, naming the Common Definitions document and the `FedRAMP/schemas` commit the verdict
@@ -32,7 +51,8 @@ All notable project changes will be documented here.
   pinned bundle only (ADR 0017 amendment 2026-12-03). A parser that took
   the last token of the whole output as the schema digest now reads the commit; read the
   `valid:` or `schema:` line instead.
-- The rules dataset now pins `FedRAMP/rules` commit `64fa7695`, dataset version `2026.11.02.01`
+- Earlier in this cycle, and since superseded by the `CR26.v33` pin above, the rules dataset
+  moved to `FedRAMP/rules` commit `64fa7695`, dataset version `2026.11.02.01`
   (ADR 0005 amendment), and the report-schema bundle pins `FedRAMP/schemas` commit `8fe79fa5`,
   which carries Common Definitions `0.4.2` (ADR 0006 amendment); the three report schemas are
   byte-identical at `0.1.1`. In the VDR and VER scope ComplyRoll selects, no rule was added or

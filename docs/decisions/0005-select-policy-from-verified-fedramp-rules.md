@@ -231,3 +231,99 @@ unchanged, `not_applicable` is empty for Class B and Class C, and no golden chan
 Adopting commit `43e916b3` is a separate change with its own amendment. What a coverage or
 reporting clock does when its rule is not applicable to the class is decided there. Until then
 a caller that asks for a not-applicable rule gets the error an unselected rule gives.
+
+## Amendment 2026-12-06: re-pin to release CR26.v33
+
+The bundle now pins `FedRAMP/rules` commit `43e916b3ad2c2a82b1bc682df894ec10de25f195`, which
+FedRAMP published as release `CR26.v33` on 2026-12-03: dataset version `33`, baseline `CR26`,
+last updated 2026-12-03, SHA-256
+`f3f4efc9a25ce2610e6a5469c43b7ee77afb8029601272f01a688b89f83e8de4`, and the schema at that
+commit, SHA-256 `0278f88e77ad8cecc1b80d7e4b93db86263a46feae474c49ad7e28db3bef20bc`. It is one
+upstream commit past the earlier pin. Both files were fetched from that commit when this change
+was built and matched to upstream's Git blob identifiers before the dataset was bundled.
+Nothing in ComplyRoll reads the schema file, and the manifest's `schema_sha256` is checked for
+its format only, so that fetch is the only check the schema digest gets.
+
+What did not move, for the two classes ComplyRoll selects:
+
+- Within the VDR and VER documents no rule was added or removed (18 and 23).
+- The selector picks the same 36 rules for Class B and the same 36 for Class C, and no scope,
+  subset, name, force, timeframe, or PAIN matrix entry differs between the two pins. The policy
+  golden's only changed lines are its three source values.
+- `SelectedPolicy.not_applicable` is empty for both classes.
+
+What moved:
+
+- The shape the amendment of 2026-12-05 describes. Shared fields sit on the rule, a class entry
+  carries what differs, and 23 entries carry `applicable` (14 false, 9 true), every one of
+  them for class `a`.
+- Both VDR subsets now list Class A beside Classes B, C, and D; the five VER subsets list B, C,
+  and D as before. Nothing follows from it for Class B or Class C.
+- Ten selected statements changed wording. Nine dropped the words that named the class, so
+  that "Providers with Class B Certifications SHOULD" now reads "Providers SHOULD":
+  `VDR-TFR-MVX`, `-PCD`, `-PDD`, `-PSD`, `-PVR`, and `VER-TFR-EVU`, `-IRI`, `-MRH`, `-NRI`.
+  `VER-RPT-PER` gained the word "responsibly". No report prints a statement.
+- Fields the selector does not read: `terms` on `VER-RPT-PER`, `artifacts` on `VER-TFR-MRH`,
+  and `updated` entries.
+- The header. `info.default_artifacts` is gone. `info.meta` is new and states the baseline
+  (`CR26`) and the classes each certification type covers (`20x`: `a`, `b`, `c`). The
+  selector reads neither; the loader reads the baseline, as below.
+- The schema adds `info.meta` and the definitions `class_content`, `effective_rule_content`,
+  and `profile_classes`, and drops `ksi_indicator_level`. Its class-entry definition,
+  `frr_requirement_level`, gains `applicable` and the two range fields, no longer requires
+  `force` and `statement`, and no longer ties `timeframe_type` and `timeframe_num` to each other.
+- The dataset is 740,136 bytes, about 723 KiB, where the Consequences above say roughly 555 KiB.
+
+**The release name.** Upstream now records the baseline and a two-digit version separately and
+names a release by both, `CR26.v33`. The version alone could repeat under a later baseline, so
+the baseline is pinned beside it:
+
+- The manifest gains `dataset_baseline`. The loader compares it with the dataset's
+  `info.meta.baseline` as it compares the version, and refuses a difference with a
+  `PolicySourceIntegrityError`. A manifest with no `dataset_baseline` pins a dataset that
+  states none, as the earlier pin stated none; either side stating a baseline the other lacks
+  is a difference.
+- Absent is not null. An `info.meta` that is not an object, or a baseline that is not
+  non-blank text, is a malformed dataset and is refused; it is never read as "states none".
+  The same holds for a null or blank `dataset_baseline` in a manifest.
+- `PolicyProvenance` carries the baseline. The `rulesSource` block of every report, and the change
+  block's `provenance`, gain `datasetBaseline` (`CR26`) beside `datasetVersion`, which keeps its key
+  and its meaning and now holds `33`. The Markdown provenance line reads "release CR26.v33" where it
+  read "version" and the version. With no baseline the key is absent and the line reads as it did.
+  The detection request that `complyroll changes pending` writes takes its `provenance` from
+  the same place and gains the key too; its `schemaVersion` stays 1, since the key is additive.
+
+**One more refusal.** A rule left after inheritance with a timeframe range
+(`timeframe_num_min`, `timeframe_num_max`) and no unit and no single number is refused as
+half a timeframe. It was read as a rule with no timeframe, which leaves a rule with no clock
+where the dataset wrote part of one. Neither pin holds such a rule. The upstream source schema
+at this commit does not forbid the shape; upstream's validator does, on the resolved rule. A
+null bound on the rule itself is read as absent, as a null number is.
+
+**What a clock does when its rule is not applicable is not decided here.** The amendment of
+2026-12-05 left that question to this change for the coverage and reporting clocks. The change
+clock, which reads `VDR-CSO-DAC`, stands in the same place and is deferred with them. On this pin
+the question has no input: every `applicable` marker is for Class A, and ComplyRoll selects Class B
+and Class C only. Building an answer now would add a report state that no real input produces. It is
+deferred to the change that makes Class A selectable, and a test on the bundled dataset fails the
+day a pin marks any VDR or VER rule for a supported class. Those are the two documents the selector
+reads; a marker in another rule family is not watched. That change will meet more than the coverage
+clock:
+
+- `VDR-TFR-NMV` (the coverage clock for resources that are not machine-based) and
+  `VDR-CSO-DAC` (the change clock) are both not applicable to Class A in this release, as are
+  `VDR-CSO-ADT` and `VDR-CSO-DFR`.
+- The five VER subsets list only Classes B, C, and D, so `VER-TFR-EVU` and `VER-TFR-MAV`, two
+  of the three required operational rules, are not selected for Class A at all, and the Class
+  A entry of `VDR-TFR-PVR` carries no PAIN matrix.
+
+Until then nothing changes in what stops a run. A class left without one of the three required
+operational rules (`VDR-TFR-PVR`, `VER-TFR-EVU`, `VER-TFR-MAV`) is refused by the selector with
+a `PolicyDataError`, before any report is compiled. A selected policy that lacks a rule one
+feature reads stops only a run that uses that feature: `coverage_rule_unavailable` with an
+inventory; `change_rule_unavailable` with a change file, even one that lists no change, or with
+a store that holds recorded changes; `kev_rule_unavailable` with a KEV catalog; and
+`reporting_rule_unavailable` with a reporting log.
+
+ComplyRoll still does not accept PAIN N0 (amendment 2026-11-29); no `pain_timeframes` matrix
+in this release has a key `0`.

@@ -1506,10 +1506,20 @@ class ProjectionTests(unittest.TestCase):
             {
                 "repository": provenance.repository,
                 "commit": provenance.commit,
+                "datasetBaseline": provenance.dataset_baseline,
                 "datasetVersion": provenance.dataset_version,
                 "datasetLastUpdated": provenance.dataset_last_updated,
                 "sha256": provenance.dataset_sha256,
             },
+        )
+        self.assertEqual(block["provenance"]["datasetBaseline"], "CR26")
+        # A dataset that states no baseline has no key, never a null one.
+        unnamed = changes_module._provenance_dict(
+            dataclasses.replace(provenance, dataset_baseline=None)
+        )
+        self.assertNotIn("datasetBaseline", unnamed)
+        self.assertEqual(
+            unnamed, {k: v for k, v in block["provenance"].items() if k != "datasetBaseline"}
         )
         self.assertEqual(
             block["input"],

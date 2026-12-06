@@ -10,7 +10,7 @@
 
 | Source | Reference | Digest |
 |---|---|---|
-| Rules dataset | https://github.com/FedRAMP/rules at 64fa769510416fa75fd00a4689466094265b8083 (version 2026.11.02.01, updated 2026-11-02) | 782faecae3eee4aa2aa9d32cdb0de4c929524f2e41dc1f3d143a94a9ca64c4e3 |
+| Rules dataset | https://github.com/FedRAMP/rules at 43e916b3ad2c2a82b1bc682df894ec10de25f195 (release CR26.v33, updated 2026-12-03) | f3f4efc9a25ce2610e6a5469c43b7ee77afb8029601272f01a688b89f83e8de4 |
 | Report schema | https://github.com/FedRAMP/schemas at 8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c (https://fedramp.gov/schemas/fedramp-vulnerability-detail-report-schema-2026-06-24.json version 0.1.1) | 5e9499e8cb9d0367c888ce41040175270fc9f007ae4f61d0ced34cca81cfe497 |
 | Generator | complyroll 0.6.0a0 | n/a |
 

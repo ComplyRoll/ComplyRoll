@@ -134,6 +134,15 @@ class PolicyProvenance:
     dataset_version: str
     dataset_last_updated: str
     dataset_sha256: str
+    dataset_baseline: str | None = None
+
+    @property
+    def dataset_release(self) -> str | None:
+        """Return upstream's release name, `<baseline>.v<version>`, or None with no baseline."""
+
+        if self.dataset_baseline is None:
+            return None
+        return f"{self.dataset_baseline}.v{self.dataset_version}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -474,6 +483,7 @@ def select_policy(
             dataset_version=manifest.dataset_version,
             dataset_last_updated=manifest.dataset_last_updated,
             dataset_sha256=snapshot.content_sha256,
+            dataset_baseline=manifest.dataset_baseline,
         ),
         rules=tuple(sorted(selected, key=lambda rule: rule.rule_id)),
         not_applicable=tuple(sorted(not_applicable)),
@@ -554,6 +564,12 @@ def _select_rule(
                 raise PolicyDataError(
                     f"{rule_id} must not give a timeframe both as timeframe_num and as {field}"
                 )
+    elif level.get("timeframe_type") is None:
+        # A range with no unit and no single number is half a timeframe too. Read as "no
+        # timeframe" it would leave a rule with no clock where the dataset wrote part of one.
+        for field in _TIMEFRAME_RANGE_FIELDS:
+            if level.get(field) is not None:
+                raise PolicyDataError(f"{rule_id} must provide timeframe_type with {field}")
     timeframe = _parse_optional_timeframe(level, rule_id)
     pain_timeframes = _parse_pain_timeframes(level.get("pain_timeframes"), rule_id)
     return SelectedRule(

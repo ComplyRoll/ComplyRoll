@@ -1,14 +1,15 @@
 {
   "manifest_version": "1",
   "repository": "https://github.com/FedRAMP/rules",
-  "commit": "64fa769510416fa75fd00a4689466094265b8083",
-  "retrieved_at": "2026-11-29T16:09:43Z",
+  "commit": "43e916b3ad2c2a82b1bc682df894ec10de25f195",
+  "retrieved_at": "2026-12-06T14:02:40Z",
   "dataset_path": "fedramp-consolidated-rules.json",
-  "dataset_version": "2026.11.02.01",
-  "dataset_last_updated": "2026-11-02",
-  "dataset_sha256": "782faecae3eee4aa2aa9d32cdb0de4c929524f2e41dc1f3d143a94a9ca64c4e3",
+  "dataset_baseline": "CR26",
+  "dataset_version": "33",
+  "dataset_last_updated": "2026-12-03",
+  "dataset_sha256": "f3f4efc9a25ce2610e6a5469c43b7ee77afb8029601272f01a688b89f83e8de4",
   "schema_path": "schemas/fedramp-consolidated-rules.schema.json",
   "schema_id": "https://fedramp.gov/schema/documentation.json",
   "schema_draft": "https://json-schema.org/draft/2020-12/schema",
-  "schema_sha256": "2fb59963b5b9161acb1354a2b76fda8b8a832275e1ac1ad93315c031ca350f8d"
+  "schema_sha256": "0278f88e77ad8cecc1b80d7e4b93db86263a46feae474c49ad7e28db3bef20bc"
 }

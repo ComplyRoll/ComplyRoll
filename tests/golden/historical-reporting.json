@@ -93,7 +93,7 @@
       "isInternetReachable": true,
       "isLikelyExploitable": true,
       "overdueStatus": {
-        "explanation": "VDR-TFR-PVR (SHOULD, Class C): the response target for PAIN N4, internet reachable, likely exploitable ran from the completed evaluation 2026-08-05T16:00:00Z and passed 2026-08-09T16:00:00Z with no disposition recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "explanation": "VDR-TFR-PVR (SHOULD, Class C): the response target for PAIN N4, internet reachable, likely exploitable ran from the completed evaluation 2026-08-05T16:00:00Z and passed 2026-08-09T16:00:00Z with no disposition recorded. Rules dataset commit 43e916b3ad2c2a82b1bc682df894ec10de25f195. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
         "isOverdue": true
       },
       "painReductionEvents": [
@@ -178,7 +178,7 @@
         "detectionSource": "stig-viewer-3"
       },
       "overdueStatus": {
-        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-08-01T00:00:00Z and closed 2026-08-06T00:00:00Z with no evaluation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-08-01T00:00:00Z and closed 2026-08-06T00:00:00Z with no evaluation recorded. Rules dataset commit 43e916b3ad2c2a82b1bc682df894ec10de25f195. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
         "isOverdue": true
       },
       "providerTrackingId": "case-9bed0d8f88355393",
@@ -308,7 +308,7 @@
         "detectionSource": "stig-viewer-3"
       },
       "overdueStatus": {
-        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-08-01T00:00:00Z and closed 2026-08-06T00:00:00Z with no evaluation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-08-01T00:00:00Z and closed 2026-08-06T00:00:00Z with no evaluation recorded. Rules dataset commit 43e916b3ad2c2a82b1bc682df894ec10de25f195. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
         "isOverdue": true
       },
       "providerTrackingId": "case-621d85d6533ce6e5",
@@ -354,7 +354,7 @@
         "detectionSource": "xccdf"
       },
       "overdueStatus": {
-        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-08-01T00:00:00Z and closed 2026-08-06T00:00:00Z with no evaluation recorded. Rules dataset commit 64fa769510416fa75fd00a4689466094265b8083. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
+        "explanation": "VER-TFR-EVU (SHOULD, Class C): the evaluation window opened at detection 2026-08-01T00:00:00Z and closed 2026-08-06T00:00:00Z with no evaluation recorded. Rules dataset commit 43e916b3ad2c2a82b1bc682df894ec10de25f195. The VDR and VER rulesets are in their optional-adoption period until 2026-12-07.",
         "isOverdue": true
       },
       "providerTrackingId": "case-6719b316a5ea510b",
@@ -517,11 +517,12 @@
       }
     },
     "rulesSource": {
-      "commit": "64fa769510416fa75fd00a4689466094265b8083",
-      "datasetLastUpdated": "2026-11-02",
-      "datasetVersion": "2026.11.02.01",
+      "commit": "43e916b3ad2c2a82b1bc682df894ec10de25f195",
+      "datasetBaseline": "CR26",
+      "datasetLastUpdated": "2026-12-03",
+      "datasetVersion": "33",
       "repository": "https://github.com/FedRAMP/rules",
-      "sha256": "782faecae3eee4aa2aa9d32cdb0de4c929524f2e41dc1f3d143a94a9ca64c4e3"
+      "sha256": "f3f4efc9a25ce2610e6a5469c43b7ee77afb8029601272f01a688b89f83e8de4"
     },
     "schemaSource": {
       "commit": "8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c",

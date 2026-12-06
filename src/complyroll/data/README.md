@@ -29,6 +29,7 @@ JSON is identical. Compare parsed JSON, not bytes, when checking the fedramp.gov
 ## Updating
 
 Re-pinning is a reviewed change: fetch the files at a new commit, recompute every SHA-256, update
-the manifest (commit, retrieval time, versions, digests), run the test suite, and record the
+the manifest (commit, retrieval time, versions, the rules baseline, digests), run the test
+suite, and record the
 change in `CHANGELOG.md`. The upstream `CHANGELOG.md` in `FedRAMP/schemas` and the `bun run check`
 tooling in `FedRAMP/rules` are the authoritative signals for breaking changes.

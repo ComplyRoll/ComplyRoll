@@ -142,9 +142,15 @@ def write_provenance(write: Callable[[str], None], metadata: ReportMetadata) -> 
     write("|---|---|---|")
     rules = metadata.rules_provenance
     schema = metadata.schema_provenance
+    # A dataset that states its baseline is named as upstream names the release.
+    named = (
+        f"version {_cell(rules.dataset_version)}"
+        if rules.dataset_release is None
+        else f"release {_cell(rules.dataset_release)}"
+    )
     write(
         f"| Rules dataset | {_cell(rules.repository)} at {rules.commit} "
-        f"(version {_cell(rules.dataset_version)}, updated {_cell(rules.dataset_last_updated)}) "
+        f"({named}, updated {_cell(rules.dataset_last_updated)}) "
         f"| {rules.dataset_sha256} |"
     )
     write(

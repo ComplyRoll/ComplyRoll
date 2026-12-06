@@ -1624,7 +1624,7 @@ class OverdueTests(unittest.TestCase):
         self.assertIn("Class C", status["explanation"])
         self.assertIn("N4", status["explanation"])
         self.assertIn("2026-08-09T16:00:00Z", status["explanation"])
-        self.assertIn("64fa769510416fa75fd00a4689466094265b8083", status["explanation"])
+        self.assertIn("43e916b3ad2c2a82b1bc682df894ec10de25f195", status["explanation"])
 
     def test_an_unevaluated_vulnerability_past_the_window_cites_evu(self) -> None:
         report = compile_fixtures()
@@ -2646,6 +2646,49 @@ class RecordSetTests(unittest.TestCase):
         )
         self.assertEqual(extension["rulesSource"]["commit"], record_set.rules_provenance.commit)
         self.assertIs(report.metadata.options, record_set.options)
+
+    def test_a_report_names_the_rules_release_when_the_dataset_states_its_baseline(self) -> None:
+        record_set = compile_record_set_from_artifacts(list(ARTIFACTS), options=options())
+        provenance = record_set.rules_provenance
+        report = project_vdt(record_set)
+        source = report.document["x-complyroll"]["rulesSource"]
+
+        self.assertEqual(source["datasetBaseline"], "CR26")
+        self.assertEqual(source["datasetVersion"], provenance.dataset_version)
+        self.assertIn(
+            f"(release CR26.v{provenance.dataset_version}, "
+            f"updated {provenance.dataset_last_updated})",
+            report.to_markdown(),
+        )
+
+        # A dataset that states no baseline is shown by its version, as before.
+        unnamed = project_vdt(
+            replace(record_set, rules_provenance=replace(provenance, dataset_baseline=None))
+        )
+
+        self.assertNotIn("datasetBaseline", unnamed.document["x-complyroll"]["rulesSource"])
+        self.assertIn(
+            f"(version {provenance.dataset_version}, updated {provenance.dataset_last_updated})",
+            unnamed.to_markdown(),
+        )
+        self.assertNotIn("(release ", unnamed.to_markdown())
+        # The plain version is escaped too.
+        piped_version = project_vdt(
+            replace(
+                record_set,
+                rules_provenance=replace(provenance, dataset_baseline=None, dataset_version="3|3"),
+            )
+        )
+        self.assertIn("(version 3\\|3, updated ", piped_version.to_markdown())
+
+        # The release name is escaped like every other cell of the table.
+        piped = project_vdt(
+            replace(record_set, rules_provenance=replace(provenance, dataset_baseline="CR|26"))
+        )
+
+        self.assertIn(
+            f"(release CR\\|26.v{provenance.dataset_version}, updated ", piped.to_markdown()
+        )
 
     def test_project_vdt_refuses_anything_but_a_record_set(self) -> None:
         with self.assertRaisesRegex(TypeError, "CompiledRecordSet"):

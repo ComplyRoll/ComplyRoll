@@ -44,7 +44,7 @@ A calculated deadline is a derived value with explicit inputs and policy provena
 | `due_at` | UTC result of applying the structured source timeframe, or an external due date |
 | `timeframe` | Exact source amount and unit, or null when the rule carries none |
 | `profile` | Certification type, path, class, and affected party |
-| `provenance` | Repository, commit, dataset version/date, and SHA-256 |
+| `provenance` | Repository, commit, dataset version/date, SHA-256, and the release baseline when the dataset states one |
 | `description` | Source context for PAIN response matrix entries when applicable |
 
 An absent structured timeframe is represented as unavailable, not inferred from rule prose. A
@@ -473,7 +473,7 @@ period selects from it, because it is measured at as-of:
 | Key | Content |
 |---|---|
 | `rule`, `force` | `VDR-CSO-DAC` and the force read from the pinned dataset |
-| `provenance` | The pinned rules source, version, and digest the force was read from |
+| `provenance` | The pinned rules source, version, and digest the force was read from, with `datasetBaseline` when the dataset states its release baseline |
 | `asOf` | The run's as-of instant in UTC; evidence and changes after it are never measured |
 | `input` | Stateless: `name`, `sizeBytes`, `sha256`, and `changeCount`, the file's identity, never its bytes. From a store: `source` set to `store` and `changesSha256`, each distinct file digest with its `changes` count, sorted by digest |
 | `inventorySha256` | The inventory every change was read against |
@@ -913,7 +913,10 @@ Everything ComplyRoll adds beyond the official minimum structure lives under one
 key, at the report level and on each vulnerability, so a future official field cannot collide
 with it (ADR 0007 Decision 8). The report level carries the generator name and version
 (`generator`), the parser versions (`parserVersions`), the rules dataset and schema commits and
-digests (`rulesSource`, `schemaSource`), and the compile diagnostics (`diagnostics`). Each
+digests (`rulesSource`, `schemaSource`), and the compile diagnostics (`diagnostics`).
+`rulesSource` names the dataset by `datasetVersion` and, when the dataset states its release
+baseline, `datasetBaseline`: FedRAMP names a release by both, as in `CR26.v33` (ADR 0005
+amendment 2026-12-06). Each
 vulnerability carries every computed deadline with its rule and force (`deadlines`, each with
 `ruleId`, `ruleName`, and `force`; a deadline's `satisfied` says that what stops its clock is
 recorded, not that it was recorded by `dueAt`, and no field reports lateness, ADR 0007 amendment

@@ -127,7 +127,8 @@ second hand-written deadline table.
 <summary>How the bundled rules dataset is verified and its rules selected</summary>
 
 The Phase 1 policy loader bundles the manifest-pinned official dataset for offline use, verifies
-its exact digest before parsing and its version and last-updated value before any rule is read,
+its exact digest before parsing and its version, last-updated value, and release baseline before
+any rule is read,
 and then selects provider-facing VDR and VER rules using the source subset's type, path, class,
 and affected-party applicability. A class's force, statement, timeframe, and PAIN matrix are the
 rule's own fields with that class's `varies_by_class` entry replacing the ones it carries. A rule

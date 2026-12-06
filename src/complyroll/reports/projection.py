@@ -33,6 +33,7 @@ from .model import (
     ReportMetadata,
     ReportOptions,
     iso,
+    rules_baseline_entry,
 )
 
 # *--- Attestation ---*
@@ -249,6 +250,7 @@ def common_extension(
         "rulesSource": {
             "repository": metadata.rules_provenance.repository,
             "commit": metadata.rules_provenance.commit,
+            **rules_baseline_entry(metadata.rules_provenance),
             "datasetVersion": metadata.rules_provenance.dataset_version,
             "datasetLastUpdated": metadata.rules_provenance.dataset_last_updated,
             "sha256": metadata.rules_provenance.dataset_sha256,

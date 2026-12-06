@@ -52,7 +52,7 @@ from .inventory import InformationResource, Inventory, _ref_key
 
 # NOTE: The catalog's own prefix rule, so CVE-bearing here means what a match reads.
 from .kev import _CVE_PREFIX, KevCatalog, cve_may_be_missing
-from .model import ReportDiagnostic
+from .model import ReportDiagnostic, rules_baseline_entry
 
 # *--- Configuration ---*
 
@@ -893,6 +893,7 @@ def _provenance_dict(provenance: PolicyProvenance) -> dict[str, Any]:
     return {
         "repository": provenance.repository,
         "commit": provenance.commit,
+        **rules_baseline_entry(provenance),
         "datasetVersion": provenance.dataset_version,
         "datasetLastUpdated": provenance.dataset_last_updated,
         "sha256": provenance.dataset_sha256,

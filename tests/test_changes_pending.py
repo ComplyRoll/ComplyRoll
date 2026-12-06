@@ -176,6 +176,8 @@ class DetectionRequestDocumentTests(PendingBase):
         self.assertEqual(document["rule"], "VDR-CSO-DAC")
         self.assertEqual(document["force"], "SHOULD")
         self.assertEqual(document["asOf"], TIMED_AS_OF)
+        # The request names the rules release its force was read from, as the reports do.
+        self.assertEqual(document["provenance"]["datasetBaseline"], "CR26")
 
     def test_rule_provenance_equals_the_blocks(self) -> None:
         document = self.request(pending_argv())

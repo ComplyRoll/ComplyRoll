@@ -680,6 +680,14 @@ def evaluation_location(evaluation: EvaluationInput | None) -> str:
     return evaluation.location if evaluation is not None else "no evaluation entry"
 
 
+def rules_baseline_entry(provenance: PolicyProvenance) -> dict[str, str]:
+    """Return the `datasetBaseline` entry of a rules provenance block, present only when stated."""
+
+    if provenance.dataset_baseline is None:
+        return {}
+    return {"datasetBaseline": provenance.dataset_baseline}
+
+
 def iso(value: datetime) -> str:
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
@@ -721,4 +729,5 @@ __all__ = [
     "evaluation_location",
     "iso",
     "require_aware",
+    "rules_baseline_entry",
 ]

@@ -60,6 +60,9 @@ class RuleSourceManifest:
     schema_id: str
     schema_draft: str
     schema_sha256: str
+    # The release baseline the dataset states in `info.meta.baseline` (`CR26`), or None for a
+    # dataset that states none. Upstream names a release `<baseline>.v<version>`.
+    dataset_baseline: str | None = None
 
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> RuleSourceManifest:
@@ -92,15 +95,25 @@ class RuleSourceManifest:
             schema_id=_require_text(value.get("schema_id"), "schema_id"),
             schema_draft=_require_text(value.get("schema_draft"), "schema_draft"),
             schema_sha256=_require_sha256(value.get("schema_sha256"), "schema_sha256"),
+            # Absent means the dataset states no baseline; a null or blank one is malformed.
+            dataset_baseline=(
+                _require_text(value["dataset_baseline"], "dataset_baseline")
+                if "dataset_baseline" in value
+                else None
+            ),
         )
 
     def to_dict(self) -> dict[str, str]:
+        baseline = (
+            {} if self.dataset_baseline is None else {"dataset_baseline": self.dataset_baseline}
+        )
         return {
             "manifest_version": self.manifest_version,
             "repository": self.repository,
             "commit": self.commit,
             "retrieved_at": self.retrieved_at.isoformat(),
             "dataset_path": self.dataset_path,
+            **baseline,
             "dataset_version": self.dataset_version,
             "dataset_last_updated": self.dataset_last_updated,
             "dataset_sha256": self.dataset_sha256,
@@ -193,6 +206,8 @@ def _snapshot_from_bytes(
         raise PolicySourceIntegrityError(
             "rule-source last_updated does not match the pinned manifest"
         )
+    if _stated_baseline(info) != manifest.dataset_baseline:
+        raise PolicySourceIntegrityError("rule-source baseline does not match the pinned manifest")
     if not isinstance(value.get("FRR"), dict):
         raise PolicySourceError("rule source is missing the FRR rule collection")
 
@@ -201,6 +216,26 @@ def _snapshot_from_bytes(
         content_sha256=digest,
         _content=content,
     )
+
+
+def _stated_baseline(info: dict[str, Any]) -> str | None:
+    """Return the baseline a dataset states in `info.meta.baseline`, or None when it states none.
+
+    Absent is not null: a `meta` that is not an object, or a baseline that is not non-blank
+    text, is a malformed dataset and never read as "states none".
+    """
+
+    if "meta" not in info:
+        return None
+    meta = info["meta"]
+    if not isinstance(meta, dict):
+        raise PolicySourceError("rule source info.meta must be an object")
+    if "baseline" not in meta:
+        return None
+    baseline = meta["baseline"]
+    if not isinstance(baseline, str) or not baseline.strip():
+        raise PolicySourceError("rule source info.meta.baseline must be non-blank text")
+    return baseline
 
 
 def _parse_json_bounded(content: bytes) -> Any:

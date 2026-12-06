@@ -437,7 +437,8 @@ restrictive umask or move the file to a protected location on shared hosts.
 
 - Runtime policy loading is offline and bounded to an 8 MiB source snapshot.
 - SHA-256 is verified against an immutable commit manifest before JSON parsing.
-- Dataset version and last-updated metadata must also match the manifest.
+- Dataset version and last-updated metadata must also match the manifest, and so must the
+  release baseline: a dataset and a manifest must state the same one or both state none.
 - Duplicate JSON keys, non-standard constants, excessive nesting, and excessive values are
   rejected.
 - Policy selection uses official structured applicability and class variants; it does not parse

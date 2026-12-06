@@ -1,13 +1,16 @@
 # FedRAMP 2026 mapping
 
-Status date: **2026-11-29**
+Status date: **2026-12-06**
 
 This document is a design mapping, not a replacement for official rules. Runtime policy must use
 a pinned copy of the canonical [`FedRAMP/rules`](https://github.com/FedRAMP/rules) dataset.
 
-The current pin is recorded in `src/complyroll/data/fedramp-rules-source.json`: dataset version
-`2026.11.02.01` at commit `64fa769510416fa75fd00a4689466094265b8083`, with separate rules and
-schema SHA-256 digests. Phase 1 now bundles and verifies the exact official dataset bytes before
+The current pin is recorded in `src/complyroll/data/fedramp-rules-source.json`: release
+`CR26.v33` (baseline `CR26`, dataset version `33`) at commit
+`43e916b3ad2c2a82b1bc682df894ec10de25f195`, with separate rules and schema SHA-256 digests.
+The statements below were rechecked against that dataset on 2026-12-06 for the lines the
+release changed; FedRAMP's own Markdown rendering was still built from the earlier commit on
+that date. Phase 1 now bundles and verifies the exact official dataset bytes before
 selecting provider-facing 20x Class B or Class C rules. Runtime deadlines come from the selected
 structured rules rather than the planning tables below or application constants.
 
@@ -51,9 +54,11 @@ missed, added the pair to five rules in `2026.09.13.01`
 ([FedRAMP/rules pull request 28](https://github.com/FedRAMP/rules/pull/28)): `VDR-TFR-NMV`,
 `CCM-OCR-AVL`, `IVV-CSF-MCA`, `MKT-CAS-RFR`, and `MKT-IIP-DLA`, and gave the schema optional
 `timeframe_num_min` and `timeframe_num_max` for `CCM-QTR-SAR`, the one rule that states a range.
-Only `VDR-TFR-NMV` is inside the VDR and VER scope ComplyRoll selects. The range fields are not
-read by the loader, and a selected rule that carried `timeframe_type` without `timeframe_num`
-would still be refused rather than read as a range.
+Only `VDR-TFR-NMV` is inside the VDR and VER scope ComplyRoll selects. The selector never reads
+a range as a timeframe. It refuses a selected rule that gives a range beside a single number, or
+a range with no unit and no number, and a selected rule that carried `timeframe_type` without
+`timeframe_num` is still refused rather than read as a range (ADR 0005 amendments 2026-12-05
+and 2026-12-06).
 
 Common Definitions `0.2.1` cited `VER-RPT-PAE` for its `painReductionEvent` definition, a rule
 identifier that does not exist in the pinned dataset, and no bundled report schema referenced the
@@ -84,28 +89,32 @@ impact categorization one for one.
 
 The dataset's `effective` block for VDR and VER reads "Mandated by CISA BOD 26-04": optional
 adoption 2026-07-04, obtain and maintain by 2026-12-07, default grace until 2027-03-07. Both
-rulesets apply to 20x and Rev5 certifications in Classes B, C, and D. The Consolidated Rules
+rulesets apply to 20x and Rev5 certifications. The VER subsets list Classes B, C, and D. Since
+`CR26.v33` the VDR subsets list Class A as well, with five VDR rules marked not applicable to
+it (`VDR-CSO-DFR`, `-ADT`, `-DAC`, `VDR-TFR-NMV`, `-MVF`). The Consolidated Rules
 become mandatory program-wide on 2027-01-01, no new Rev5 applications are accepted after
 2027-06-11, and all grace periods expire 2028-02-01. Any "compliant as of" output must cite the
 per-ruleset dates from the dataset, not the program-wide ones.
 
 ### Force
 
-`VDR-TFR-PVR` (PAIN response targets) and `VER-TFR-EVU` (evaluation window) carry force SHOULD
-for every class. `VER-TFR-MAV` (192-day accepted-vulnerability categorization) and
-`VER-TFR-MHR` (monthly human-readable report) are MUST. The official `overdueStatus` definition
-points at EVU and MAV. A missed PAIN target is overdue against a SHOULD target and must be
-labeled as such, not as a MUST violation. The reporting clocks publish their force beside each
-clock for the same reason: `VER-TFR-MHR` MUST, `VER-TFR-MRH` SHOULD (ADR 0020).
+`VDR-TFR-PVR` (PAIN response targets) and `VER-TFR-EVU` (evaluation window) carry force SHOULD for
+every class they reach. EVU reaches Classes B, C, and D. PVR reaches Class A too, where it asks for
+mitigation "within appropriate timeframes" and sets no PAIN targets. `VER-TFR-MAV` (192-day
+accepted-vulnerability categorization) and `VER-TFR-MHR` (monthly human-readable report) are MUST.
+The official `overdueStatus` definition points at EVU and MAV. A missed PAIN target is overdue
+against a SHOULD target and must be labeled as such, not as a MUST violation. The reporting clocks
+publish their force beside each clock for the same reason: `VER-TFR-MHR` MUST, `VER-TFR-MRH` SHOULD
+(ADR 0020).
 
 ### Reportable-incident thresholds
 
-`VER-TFR-IRI`: Class C and Class D SHOULD (Class A/B MAY) treat internet-reachable,
-likely-exploitable vulnerabilities rated above N3 as FedRAMP reportable incidents until partially
-mitigated to N3 or below. `VER-TFR-NRI`: Class D SHOULD (A/B/C MAY) treat
-non-internet-reachable, likely-exploitable vulnerabilities at N5 as reportable incidents until N4
-or below. ComplyRoll should derive an incident-candidate flag from class, IRV, LEV, and current
-PAIN.
+`VER-TFR-IRI`: Class C and Class D SHOULD (Class B MAY) treat internet-reachable, likely-exploitable
+vulnerabilities rated above N3 as FedRAMP reportable incidents until partially mitigated to N3 or
+below. `VER-TFR-NRI`: Class D SHOULD (B/C MAY) treat non-internet-reachable, likely-exploitable
+vulnerabilities at N5 as reportable incidents until partially mitigated to N4 or below. Neither rule
+has a Class A entry since `CR26.v33`, and the VER subsets list Classes B, C, and D only. ComplyRoll
+should derive an incident-candidate flag from class, IRV, LEV, and current PAIN.
 
 ## VDR and VER must be implemented together
 
@@ -472,15 +481,18 @@ validating the required official structure and preventing key collisions.
 ## KSI implications
 
 The current dataset contains 46 KSIs across 10 themes. `FRC-CSX-VVK` requires at least two
-automated verification/validation methods per KSI for Class C (one for Class B, four for Class
-D). `SDR-CSX-KMT` covers historical metrics: Class C providers MUST supply, per KSI, a 30-day
+automated verification/validation methods per KSI for Class C (MUST), one for Class B (SHOULD),
+and four for Class D (MUST); since `CR26.v33` it is marked not applicable to Class A.
+`SDR-CSX-KMT` covers historical metrics: Class C providers MUST supply, per KSI, a 30-day
 summary, an up-to-one-year summary, and all daily metric data, including the status of persistent
 validation, up to the past year where available; Class B providers SHOULD supply the two
 summaries; Class A MAY include historical metrics; and Class D "MUST significantly supersede the
 minimum requirements for lower Classes". `FRC-CSX-MOT`, which set six and eighteen months of
-history, was removed in `2026.10.08.01` as duplicative of this rule. Five KSIs (`KSI-CNA-EIS`,
-`KSI-MLA-ALA`, `KSI-SVC-PRR`, `KSI-SVC-RUD`, `KSI-SVC-VCM`) are optional for Class B and
-required for Class C through `varies_by_class`.
+history, was removed in `2026.10.08.01` as duplicative of this rule. Six KSIs (`KSI-CNA-EIS`,
+`KSI-MLA-ALA`, `KSI-MLA-EVC`, `KSI-SVC-PRR`, `KSI-SVC-RUD`, `KSI-SVC-VCM`) are MAY for Class
+A and Class B and MUST for Class C and Class D through `varies_by_class`; `KSI-MLA-EVC` joined
+them in `CR26.v33`, which states the difference as a force where earlier datasets marked the
+Class B statement "Optional".
 
 ComplyRoll must record validation definitions and runs, not merely upload evidence files. A useful
 record includes objective, scope, code version, cycle, criteria, result, coverage, evidence,

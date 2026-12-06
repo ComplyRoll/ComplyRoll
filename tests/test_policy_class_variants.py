@@ -276,6 +276,62 @@ class ClassInheritanceTests(unittest.TestCase):
         self.assertEqual(class_b.name, "Synthetic Rule")
         self.assertEqual(class_b.force, RuleForce.MAY)
 
+    def test_a_range_with_no_unit_and_no_number_is_refused(self) -> None:
+        # Read as "no timeframe", this would leave a rule with no clock where the dataset wrote
+        # part of one. A bound of zero is still a bound.
+        for field, bound in (
+            ("timeframe_num_min", 3),
+            ("timeframe_num_max", 10),
+            ("timeframe_num_min", 0),
+            ("timeframe_num_max", 0),
+        ):
+            for where in ("rule", "entry"):
+                with self.subTest(carried_by=where, field=field, bound=bound):
+                    fields: dict[str, Any] = {"force": "MUST", "statement": "the rule's statement"}
+                    if where == "rule":
+                        fields[field] = bound
+                    else:
+                        fields["varies_by_class"] = {"b": {field: bound}}
+
+                    with self.assertRaisesRegex(
+                        PolicyDataError, rf"^{RULE} must provide timeframe_type with {field}$"
+                    ):
+                        select(edited(plant({RULE: rule_of(**fields)})), "B")
+
+        # An explicit null unit on the rule is no unit: the range beside it is still refused.
+        nulled = rule_of(
+            force="MUST",
+            statement="the rule's statement",
+            timeframe_type=None,
+            timeframe_num_min=3,
+        )
+        with self.assertRaisesRegex(
+            PolicyDataError, rf"^{RULE} must provide timeframe_type with timeframe_num_min$"
+        ):
+            select(edited(plant({RULE: nulled})), "B")
+
+        # With a unit, a range and no number, the missing piece is the number, and the older
+        # refusal says so.
+        ranged = rule_of(
+            force="MUST",
+            statement="the rule's statement",
+            timeframe_type="days",
+            timeframe_num_min=3,
+            timeframe_num_max=10,
+        )
+        with self.assertRaisesRegex(
+            PolicyDataError, rf"^{RULE} must provide timeframe_type and timeframe_num together$"
+        ):
+            select(edited(plant({RULE: ranged})), "B")
+
+        # A rule that gives no timeframe field at all still has none, and a null bound on the
+        # rule itself is read as absent, as a null number is.
+        for fields in ({}, {"timeframe_num_min": None, "timeframe_num_max": None}):
+            with self.subTest(no_timeframe=fields):
+                rule = rule_of(force="MUST", statement="the rule's statement", **fields)
+
+                self.assertIsNone(select(edited(plant({RULE: rule})), "B").rule(RULE).timeframe)
+
     def test_a_timeframe_given_as_a_number_and_as_a_range_is_refused(self) -> None:
         # The selector reads the single number only. Inheritance makes the mix reachable: an
         # entry that swaps the rule's number for a range would otherwise keep the number.
@@ -823,6 +879,16 @@ class ClassApplicabilityTests(unittest.TestCase):
                 rf"{RULE}\.varies_by_class must be an object",
             ),
             ("rules", None, rf"VDR\.data\.all\.{SUBSET} must be an object"),
+            (
+                "class key",
+                {"name": "Synthetic Rule", "varies_by_class": {"B": {"force": "MAY"}}},
+                rf"{RULE}\.varies_by_class has an unsupported class key 'B'",
+            ),
+            (
+                "class entry",
+                {"name": "Synthetic Rule", "varies_by_class": {"b": 5}},
+                rf"{RULE}\.varies_by_class\.b must be an object",
+            ),
         ):
             with self.subTest(malformed=label):
 
@@ -1046,11 +1112,28 @@ class ClassApplicabilityTests(unittest.TestCase):
             select(edited(edit), "B")
 
     def test_the_bundled_dataset_marks_nothing_not_applicable(self) -> None:
+        # A tripwire. What a coverage, change or reporting clock does when its rule is not
+        # applicable to the class is not built (ADR 0005 amendment 2026-12-06), because no
+        # supported class meets it. The day a pin does, this fails and that work is due.
         for class_name in CertificationClass:
             with self.subTest(certification_class=class_name.value):
                 policy = load_bundled_policy(CertificationProfile(class_name))
 
                 self.assertEqual(policy.not_applicable, ())
+
+        data = load_bundled_rule_source_snapshot().data
+        supported = {class_name.value.lower() for class_name in CertificationClass}
+        marked = sorted(
+            f"{rule_id}.{class_key}"
+            for document in ("VDR", "VER")
+            for scope in data["FRR"][document]["data"].values()
+            for subset in scope.values()
+            for rule_id, rule in subset.items()
+            for class_key, entry in rule.get("varies_by_class", {}).items()
+            if class_key in supported and "applicable" in entry
+        )
+
+        self.assertEqual(marked, [], "a supported class now carries an applicable marker")
 
 
 if __name__ == "__main__":

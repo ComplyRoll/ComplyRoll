@@ -127,10 +127,14 @@ second hand-written deadline table.
 <summary>How the bundled rules dataset is verified and its rules selected</summary>
 
 The Phase 1 policy loader bundles the manifest-pinned official dataset for offline use, verifies
-its exact digest and metadata before parsing, and then selects provider-facing VDR and VER rules
-using the source subset's type, path, class, and affected-party applicability. Class-specific force,
-timeframes, and PAIN matrices are resolved directly from `varies_by_class`. Calculated deadlines
-retain the rule ID, profile, source commit, dataset version, last-updated value, and SHA-256.
+its exact digest before parsing and its version and last-updated value before any rule is read,
+and then selects provider-facing VDR and VER rules using the source subset's type, path, class,
+and affected-party applicability. A class's force, statement, timeframe, and PAIN matrix are the
+rule's own fields with that class's `varies_by_class` entry replacing the ones it carries. A rule
+its entry marks `applicable: false` is left out and named as not applicable to the class, and
+one marked `applicable: true` is selected for a class the subset does not list (ADR 0005
+amendment 2026-12-05). Calculated deadlines retain the rule ID, profile, source commit, dataset
+version, last-updated value, and SHA-256.
 
 </details>
 

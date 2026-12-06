@@ -145,3 +145,89 @@ The schema at the new commit adds optional `issue` URIs to update-history entrie
 boolean `notification[].optional`, and `g` and `G` to the shared class enumerations, and it
 rewords the description of the normative-force enumeration. None is inside the fields the loader
 parses, and the loader accepted the new dataset unchanged.
+
+## Amendment 2026-12-05: a class entry overrides its rule
+
+The Context says the dataset carries class variants under `varies_by_class`, and the Decision
+says the selector "resolves the matching class level". Both described one shape: a rule that
+varies by class carried no force, statement, or timeframe of its own, and each class entry was a
+complete copy. `FedRAMP/rules` commit `43e916b3ad2c2a82b1bc682df894ec10de25f195` (dataset version
+`33`) changed the shape: shared fields moved up to the rule, a class entry carries only what
+differs, and an entry may say the rule does not apply to its class. The bundle does not pin that
+commit. This amendment changes only how the selector reads, so that it reads both shapes before
+the pin moves.
+
+From this amendment the selector reads a class entry as an override of its rule:
+
+1. **Content is inherited field by field.** The effective rule for a class is the rule's own
+   fields with the class entry's fields replacing them. A field the entry carries replaces the
+   rule's value whole, a PAIN matrix included: two matrices are never merged. A field the entry
+   omits is inherited, and a class with no entry inherits the whole rule. The fields are force,
+   statement, timeframe, and PAIN matrix; no other content field of an entry is read, and a
+   rule's name is the rule's own. The older shape is the case where the rule carries none of
+   these fields itself, so valid data in that shape reads as it always did. A rule in that
+   shape with no entry for the selected class is still refused, now for the force it lacks.
+2. **A class entry may switch its rule off.** `applicable: false` in the selected class's entry
+   means the rule does not apply to that class. The rule is left out of the selected policy and
+   its identifier is kept in `SelectedPolicy.not_applicable`, in rule-identifier order. Asking
+   the policy for it raises the `PolicyRuleNotFoundError` any unselected rule raises, with a
+   message that reads "is not applicable to Class B" where an unknown rule reads "is not
+   selected for Class B". Nothing else in a not-applicable entry is read.
+3. **A class entry may switch its rule on.** `applicable: true` selects the rule for a class its
+   subset's class list omits. Only the class list yields. The subset's certification type, path,
+   and affected party still decide whether the selector reads the subset at all, and no rule
+   overrides them.
+4. **Unclear data is refused**, each time with a `PolicyDataError` that names the field.
+   `varies_by_class` must be an object whose keys are among `a`, `b`, `c`, and `d`, the keys
+   the upstream schema defines at both commits, so an entry under a key such as `B` is never
+   read as a class with no entry. The selected class's entry must be an object and its
+   `applicable` a boolean; another class's entry is not read. That entry may not carry a null
+   for force, statement, any timeframe field, or the PAIN matrix: a null there would erase an
+   inherited value. A rule left after inheritance with no force, no statement, or half a
+   timeframe is refused. So is one left with a timeframe both as a single number and as a
+   range (`timeframe_num_min`, `timeframe_num_max`). The selector reads only the single
+   number, so an entry that gives a range would otherwise leave the rule's own number
+   standing. This is stricter than the upstream source schema at `43e916b3`, which lets a
+   rule and its entry give one form each; it matches the `effective_rule_content` definition
+   that schema adds for a resolved rule, which allows one form or the other. At the bundled
+   commit the rule definition carries that constraint itself and an entry has no range
+   fields. A required operational rule that is not applicable to the class refuses the
+   policy, and the error says that is the reason. A rule identifier that is selected or
+   marked not applicable more than once is a duplicate. A copy passed over because its subset
+   omits the class is not counted, as before.
+
+To find a rule that switches itself on, the selector now reads the rules of every
+provider-facing subset of the profile's type and path, not only the subsets that list the class.
+In such a subset these are refused where they were once never read: a rules collection or a
+rule that is not an object, a `varies_by_class` that is not an object or carries an unsupported
+key, a selected class's entry that is not an object, and an `applicable` that is not a boolean.
+A rule's force, statement, timeframe, and PAIN matrix, and the null and range checks on them,
+are still read only when the rule is selected.
+
+This follows upstream's own resolver, `tools/src/class-content.ts` at that commit.
+`resolveClassContent` spreads the class entry over the rule and drops `applicable` from the
+result, and `getApplicableClasses` starts from the class lists of the subset's definitions and
+lets each entry add or remove its own class. The upstream schema at the same commit agrees: a
+rule must carry `statement` and `force` itself or carry `varies_by_class`.
+
+The resolver reads data its schema has already checked; the selector is the only shape check
+ComplyRoll runs, so it is stricter. The resolver does not check how a class key is spelled or
+that `applicable` is a boolean, lets a null in a class entry replace the inherited value, and
+lets a resolved rule carry a single number and a range together. The selector refuses each, as
+item 4 says.
+It also reads less in two places. An entry's `name` is not read, as item 1 says. And upstream
+lets a certification type (`20x` or `rev5`) declare subsets of its own under `info`, whose
+class lists add to the shared ones for the rules in that type's scope. Other rule families do
+so in both the bundled dataset and the one at `43e916b3`; VDR and VER, the two the selector
+reads, do not. The selector does not read such a definition: a dataset that declares one under
+VDR or VER for the profile's type is refused, whether or not a rule uses it, since the shared
+list alone could select too little. The type's entry under `info` and its `subsets` must each
+be an object where present; an empty `subsets` declares nothing and is read past.
+
+On the bundled pin nothing moves. No rule there carries both content of its own and class
+entries, and none carries `applicable`, so every selected rule, value, and deadline is
+unchanged, `not_applicable` is empty for Class B and Class C, and no golden changes.
+
+Adopting commit `43e916b3` is a separate change with its own amendment. What a coverage or
+reporting clock does when its rule is not applicable to the class is decided there. Until then
+a caller that asks for a not-applicable rule gets the error an unselected rule gives.

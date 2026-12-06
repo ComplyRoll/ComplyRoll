@@ -6,6 +6,21 @@ All notable project changes will be documented here.
 
 ### Changed
 
+- The policy selector reads a `varies_by_class` entry as an override of its rule, the shape
+  `FedRAMP/rules` adopted at commit `43e916b3` (dataset version `33`), and still reads the
+  older full copy per class. A class entry replaces only the fields it carries and inherits the
+  rest, and a class with no entry inherits the whole rule. `applicable: false` leaves the rule
+  out of the selected policy and names it in the new `SelectedPolicy.not_applicable`;
+  `applicable: true` selects a rule for a class its subset does not list. Refused, each by
+  field name: a non-boolean `applicable`, a class key other than `a` to `d`, and a dataset
+  whose VDR or VER declares subsets of its own for the profile's certification type; and, for
+  a rule that is selected, a null where its class entry carries force, statement, a timeframe
+  field, or the PAIN matrix, no force, no statement, or half a timeframe after inheritance,
+  and a timeframe given both as a single number and as a range, which is stricter than the
+  upstream source schema at `43e916b3`. An explicit `"varies_by_class": null`, once read as
+  absent, is refused too.
+  The pinned dataset is unchanged, and on it no selected rule, deadline, or report moves (ADR
+  0005 amendment 2026-12-05).
 - `complyroll validate` prints a second provenance line, `definitions: <id> <version> <sha256>
   <commit>`, naming the Common Definitions document and the `FedRAMP/schemas` commit the verdict
   was reached under: on standard output after `valid:`, on standard error after `schema:`. The

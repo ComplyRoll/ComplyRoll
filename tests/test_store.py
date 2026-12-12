@@ -11,6 +11,8 @@ from collections.abc import Sequence
 from contextlib import closing
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
+from unittest import mock
 
 from wall_clock import TIMING_TESTS
 
@@ -36,6 +38,8 @@ from complyroll.store.sqlite import (
     MAX_EVENT_JSON_VALUES,
     SCHEMA_VERSION,
     SUPPORTED_SCHEMA_VERSION,
+    _require_loadable_schema,
+    _stored_schema_rows,
     _stored_stream_version,
     _write_transaction,
     shown,
@@ -63,6 +67,11 @@ def sample_event(
         payload=payload or {"case_id": "case-001", "title": "Synthetic weakness"},
         metadata={"actor": "test-user", "method": "unit-test"},
     )
+
+
+PLANTED_TRIGGER = "CREATE TRIGGER planted AFTER INSERT ON events BEGIN SELECT 1; END"
+# More pages than any store these tests hand to the schema replay directly.
+PAGE_COUNT = 1_000
 
 
 def raw_connection(path: Path) -> sqlite3.Connection:
@@ -3096,6 +3105,254 @@ class StoredValueRefusalTests(unittest.TestCase):
                     str(caught.exception),
                     "could not verify event history: malformed database schema (planted)",
                 )
+
+    def damage_schema(self, name: str, column: str, value: object, *, extra: bool) -> None:
+        """Rewrite one column of one `sqlite_master` row, planting a trigger first if `extra`."""
+
+        with closing(raw_connection(self.database_path)) as connection:
+            if extra:
+                connection.execute(PLANTED_TRIGGER)
+            connection.execute("PRAGMA writable_schema = ON")
+            stored = "?" if column == "rootpage" else "CAST(? AS TEXT)"
+            connection.execute(
+                f"UPDATE sqlite_master SET {column} = {stored} WHERE name = ?", (value, name)
+            )
+
+    def assert_verifies(self) -> None:
+        store = SQLiteEventStore.open_for_verification(self.database_path)
+        self.addCleanup(store.close)
+        self.assertTrue(store.verify_history().ok)
+
+    def verify_error(self) -> str:
+        store = SQLiteEventStore.open_for_verification(self.database_path)
+        self.addCleanup(store.close)
+        with self.assertRaises(EventIntegrityError) as caught:
+            store.verify_history()
+        self.assertLessEqual(len(str(caught.exception).encode()), self.MESSAGE_BOUND)
+        return str(caught.exception)
+
+    def test_u_a_malformed_trigger_is_refused_by_verify_as_by_every_open(self) -> None:
+        """SQLite 3.55.0 stopped parsing triggers on the read-only connection verify opens."""
+
+        own = "events_reject_update"
+        other = b"CREATE TRIGGER other AFTER INSERT ON events BEGIN SELECT 1; END"
+        for case, (name, column, value) in enumerate(
+            (
+                ("planted", "tbl_name", b"nosuch"),
+                ("planted", "tbl_name", b""),
+                ("planted", "tbl_name", None),
+                ("planted", "sql", b"garbage"),
+                ("planted", "sql", None),
+                ("planted", "sql", other),
+                ("planted", "rootpage", 99),
+                (own, "tbl_name", b"nosuch"),
+                (own, "tbl_name", b"ev\xff"),
+                (own, "rootpage", 99),
+                (own, "sql", b"garbage"),
+            )
+        ):
+            with self.subTest(name=name, column=column, value=value):
+                self.database_path = self.build(f"trigger-{case}.db")
+                self.damage_schema(name, column, value, extra=name == "planted")
+                malformed = f"malformed database schema ({name})"
+                self.assertIn(f"could not open the database: {malformed}", str(self.refusal()))
+                self.assertIn(f"could not verify event history: {malformed}", self.verify_error())
+
+    def test_u_a_trigger_root_page_is_judged_against_the_store_file(self) -> None:
+        """The replay's database holds more pages than a small store, fewer than a big one."""
+
+        for case, (pad, offset, loads) in enumerate(
+            (
+                (0, 0, True),
+                (0, 1, False),
+                (0, 5, False),
+                (2_000_000, 0, True),
+                (2_000_000, 1, False),
+            )
+        ):
+            with self.subTest(pad=pad, offset=offset):
+                self.database_path = self.build(f"root-{case}.db")
+                with closing(raw_connection(self.database_path)) as connection:
+                    connection.execute("CREATE TABLE pad (x)")
+                    connection.execute("INSERT INTO pad VALUES (zeroblob(?))", (pad,))
+                    pages = int(connection.execute("PRAGMA page_count").fetchone()[0])
+                root = pages + offset
+                self.damage_schema("events_reject_update", "rootpage", root, extra=False)
+                if loads:
+                    SQLiteEventStore(self.database_path).close()
+                    self.assert_verifies()
+                else:
+                    self.assertIn("invalid rootpage", str(self.refusal()))
+                    self.assertIn("invalid rootpage", self.verify_error())
+
+    def test_u_an_index_page_sqlite_refuses_is_refused_whatever_its_type(self) -> None:
+        """SQLite refuses an automatic index on page 1 or on another index's page."""
+
+        first, second = "sqlite_autoindex_events_1", "sqlite_autoindex_events_2"
+        with closing(raw_connection(self.database_path)) as connection:
+            shared = connection.execute(
+                "SELECT rootpage FROM sqlite_master WHERE name = ?", (second,)
+            ).fetchone()[0]
+        for case, (root, kind) in enumerate(
+            ((1, b"index"), (1, None), (shared, b"index"), (shared, None))
+        ):
+            with self.subTest(root=root, kind=kind):
+                self.database_path = self.build(f"index-{case}.db")
+                self.damage_schema(first, "rootpage", root, extra=False)
+                self.damage_schema(first, "type", kind, extra=False)
+                self.assertIn("invalid rootpage", str(self.refusal()))
+                self.assertIn("invalid rootpage", self.verify_error())
+
+                with closing(raw_connection(self.build(f"rows-{case}.db"))) as connection:
+                    rows = [
+                        (kind, row[1], row[2], root, row[4]) if row[1] == first.encode() else row
+                        for row in _stored_schema_rows(connection)
+                    ]
+                with self.assertRaisesRegex(sqlite3.DatabaseError, "invalid rootpage"):
+                    _require_loadable_schema(rows, PAGE_COUNT)
+
+    def test_u_the_schema_replay_never_evaluates_a_stored_expression(self) -> None:
+        """SQLite reads `sqlite_stat1` as it loads a schema, generated columns included."""
+
+        calls: list[object] = []
+        connect = sqlite3.connect
+
+        def counting_connect(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+            connection = connect(*args, **kwargs)
+            connection.create_function("probe", 1, calls.append, deterministic=True)
+            return connection
+
+        sql = b"CREATE TABLE sqlite_stat1 (tbl AS (probe(stat)), idx, stat)"
+        first = (b"table", b"sqlite_stat1", b"sqlite_stat1", 2, sql)
+        rows = [first, *self.schema_rows()]
+
+        with mock.patch("complyroll.store.sqlite.sqlite3.connect", counting_connect):
+            _require_loadable_schema(rows, PAGE_COUNT)
+
+        self.assertEqual(calls, [])
+
+    def test_u_an_automatic_index_with_a_damaged_type_is_not_a_traceback(self) -> None:
+        """SQLite checks the type of no automatic index, so the row reaches verify's own checks."""
+
+        name = "sqlite_autoindex_events_1"
+        self.damage_schema(name, "type", b"i\xff", extra=False)
+        self.assertIn("column type holds text", str(self.refusal()))
+        self.assertEqual(
+            self.faults(),
+            {
+                "schema_text_invalid": f"schema object {name!r} holds type text that is not "
+                "valid UTF-8"
+            },
+        )
+
+        self.database_path = self.build("null-type.db")
+        self.damage_schema(name, "type", None, extra=False)
+        SQLiteEventStore(self.database_path).close()
+        self.assert_verifies()
+
+    def test_u_an_undecodable_sqlite_message_is_an_integrity_error(self) -> None:
+        """SQLite names the object in its error, and `sqlite3` cannot decode the name."""
+
+        unreadable = "SQLite's error message holds text that is not valid UTF-8"
+        for name in ("planted", "events"):
+            with self.subTest(name):
+                self.database_path = self.build(f"message-{name}.db")
+                self.damage_schema(name, "name", b"pl\xff", extra=name == "planted")
+                self.assertEqual(str(self.refusal()), f"could not open the database: {unreadable}")
+                self.assertEqual(
+                    self.verify_error(), f"could not verify event history: {unreadable}"
+                )
+
+    def schema_rows(self) -> list[tuple[object, object, object, object, object]]:
+        with closing(raw_connection(self.database_path)) as connection:
+            for statement in (
+                PLANTED_TRIGGER,
+                "CREATE TABLE extra (id INTEGER PRIMARY KEY, label TEXT UNIQUE, note TEXT UNIQUE)",
+                "CREATE INDEX extra_index ON extra (label, note)",
+                "CREATE VIEW extra_view AS SELECT label FROM extra",
+                # The replay's own table has this name, which must not collide with a stored one.
+                "CREATE TABLE filler (x)",
+            ):
+                connection.execute(statement)
+            return _stored_schema_rows(connection)
+
+    def test_u_the_schema_replay_accepts_a_sound_schema(self) -> None:
+        """The replay is called directly, so it is tested on a SQLite that never needs it."""
+
+        rows = self.schema_rows()
+
+        self.assertIn((b"trigger", b"planted"), [row[:2] for row in rows])
+        _require_loadable_schema(rows, PAGE_COUNT)
+        _require_loadable_schema([], PAGE_COUNT)
+        # SQLite accepts any page of the file as a trigger's root, page 1 included.
+        _require_loadable_schema(
+            [row if row[1] != b"planted" else (*row[:3], 1, row[4]) for row in rows], PAGE_COUNT
+        )
+
+    def test_u_the_schema_replay_accepts_the_high_root_pages_of_a_large_store(self) -> None:
+        rows = [
+            (kind, name, table, root * 100_000 if isinstance(root, int) else root, sql)
+            for kind, name, table, root, sql in self.schema_rows()
+        ]
+
+        highest = max(row[3] for row in rows if isinstance(row[3], int))
+        self.assertGreater(highest, 100_000)
+        _require_loadable_schema(rows, highest)
+
+    def test_u_the_schema_replay_refuses_what_a_writable_connection_refuses(self) -> None:
+        rows = self.schema_rows()
+        at = next(index for index, row in enumerate(rows) if row[1] == b"planted")
+        kind, name, table, root, sql = rows[at]
+        shared = next(row[3] for row in rows if isinstance(row[3], int) and row[3] > 1)
+        for damaged in (
+            (kind, name, b"nosuch", root, sql),
+            (kind, name, b"ev\xff", root, sql),
+            (kind, name, None, root, sql),
+            (kind, name, table, PAGE_COUNT + 1, sql),
+            (kind, name, table, -1, sql),
+            (kind, name, table, None, sql),
+            # Each float equals a root the replay accepts, and only its type tells them apart.
+            (kind, name, table, 0.0, sql),
+            (kind, name, table, 1.0, sql),
+            (kind, name, table, float(shared), sql),
+            (kind, name, table, b"5", sql),
+            (kind, name, table, root, None),
+            (kind, name, table, root, b"garbage"),
+            (b"trig\xff", name, table, root, sql),
+        ):
+            with self.subTest(damaged=damaged):
+                with self.assertRaises(sqlite3.DatabaseError) as caught:
+                    _require_loadable_schema([*rows[:at], damaged, *rows[at + 1 :]], PAGE_COUNT)
+                self.assertIn("malformed database schema (planted)", str(caught.exception))
+
+    def test_u_verify_replays_the_schema_only_where_sqlite_skips_triggers(self) -> None:
+        for since, replays in (((0,), 1), ((999,), 0)):
+            with (
+                self.subTest(since=since),
+                mock.patch("complyroll.store.sqlite._TRIGGERS_UNPARSED_READ_ONLY", since),
+                mock.patch(
+                    "complyroll.store.sqlite._require_loadable_schema",
+                    side_effect=_require_loadable_schema,
+                ) as replay,
+            ):
+                store = SQLiteEventStore.open_for_verification(self.database_path)
+                self.addCleanup(store.close)
+                report = store.verify_history()
+                self.assertEqual((report.ok, report.checked_events), (True, 3))
+                self.assertEqual(replay.call_count, replays)
+
+    @unittest.skipUnless(sys.version_info >= (3, 12), "needs Connection.setconfig")
+    def test_u_the_schema_replay_lifts_the_lock_some_builds_set(self) -> None:
+        rows = self.schema_rows()
+        connect = sqlite3.connect
+
+        def locked_connect(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+            connection = connect(*args, **kwargs)
+            connection.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
+            return connection
+
+        with mock.patch("complyroll.store.sqlite.sqlite3.connect", locked_connect):
+            _require_loadable_schema(rows, PAGE_COUNT)
 
     def test_u_the_connection_reads_text_again_after_verify(self) -> None:
         store = SQLiteEventStore.open_for_verification(self.database_path)

@@ -11,9 +11,10 @@ import json
 import math
 import re
 import sqlite3
+import sys
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -360,7 +361,7 @@ class SQLiteEventStore:
             self._configure_shared_pragmas(connection)
             journal_mode = self._enable_write_ahead_logging(connection)
             connection.execute("PRAGMA synchronous = FULL")
-        except sqlite3.DatabaseError as exc:
+        except (sqlite3.DatabaseError, UnicodeDecodeError) as exc:
             raise _database_open_error(exc) from exc
 
         allowed = {"wal", "memory"} if _is_memory_database(self.database) else {"wal"}
@@ -679,7 +680,8 @@ class SQLiteEventStore:
         contiguity, per-stream version contiguity, the AUTOINCREMENT counter against the
         last stored row, and the stored schema definitions against the source DDL. A
         fault is collected, never raised, so a damaged store can still be described. A
-        SQLite failure (unreadable file, I/O error) is still an error, not a fault.
+        SQLite failure (unreadable file, I/O error, a schema it cannot load) is still an error,
+        not a fault.
 
         Faults arrive in a fixed order: schema objects sorted by ``(type, name)``, then the
         schema objects holding text that is not UTF-8 in `sqlite_master` order, then the
@@ -713,6 +715,10 @@ class SQLiteEventStore:
             _sqlite_errors("could not verify event history"),
             _undecodable_text_read(connection),
         ):
+            if sqlite3.sqlite_version_info >= _TRIGGERS_UNPARSED_READ_ONLY:
+                schema_rows = _stored_schema_rows(connection)
+                page_count = int(connection.execute("PRAGMA page_count").fetchone()[0])
+                _require_loadable_schema(schema_rows, page_count)
             present = self._schema_objects(connection)
             faults.extend(self._schema_faults(connection))
             faults.extend(self._schema_text_faults(connection))
@@ -867,24 +873,33 @@ class SQLiteEventStore:
         """
 
         faults: list[IntegrityFault] = []
-        # NOTE: SQLite checks `type` and `tbl_name` itself when it loads the schema, so text
-        # that is not UTF-8 there fails every statement as a malformed schema before this runs.
+        # NOTE: SQLite checks `type` and `tbl_name` itself when it loads an object with a
+        # definition, so text that is not UTF-8 there is refused as a malformed schema before this
+        # runs, for a trigger on SQLite 3.55 by `_require_loadable_schema`. It checks neither on
+        # an automatic index, which has no definition.
         rows = connection.execute("SELECT type, name, sql FROM sqlite_master ORDER BY rowid")
         for row in rows.fetchall():
             kind, name = row["type"], row["name"]
-            if isinstance(name, str) and (kind.lower(), name) in EXPECTED_SCHEMA_OBJECTS:
+            if (
+                isinstance(kind, str)
+                and isinstance(name, str)
+                and (kind.lower(), name) in EXPECTED_SCHEMA_OBJECTS
+            ):
                 continue
-            if name is _UNDECODABLE_TEXT:
+            if kind is _UNDECODABLE_TEXT:
+                column = "type"
+            elif name is _UNDECODABLE_TEXT:
                 column = "name"
             elif row["sql"] is _UNDECODABLE_TEXT:
                 column = "sql"
             else:
                 continue
+            label = kind if isinstance(kind, str) else "schema object"
             faults.append(
                 IntegrityFault(
                     sequence=None,
                     code="schema_text_invalid",
-                    message=f"{kind} {_shown_name(name)} holds {column} text that is not valid "
+                    message=f"{label} {_shown_name(name)} holds {column} text that is not valid "
                     "UTF-8",
                 )
             )
@@ -1672,6 +1687,70 @@ def _undecodable_text_read(connection: sqlite3.Connection) -> Iterator[None]:
         connection.text_factory = str
 
 
+# SQLite 3.55.0 stopped parsing triggers on a read-only connection; 3.54.0 and older refuse a
+# malformed one there as they do on a writable connection.
+_TRIGGERS_UNPARSED_READ_ONLY = (3, 55, 0)
+_REPLAY_PAGE_SIZE = 512
+
+_SchemaRow = tuple[object, object, object, object, object]
+
+
+def _stored_schema_rows(connection: sqlite3.Connection) -> list[_SchemaRow]:
+    """Read every `sqlite_master` row in order, its text as the stored bytes."""
+
+    text_factory = connection.text_factory
+    connection.text_factory = bytes
+    try:
+        rows = connection.execute(
+            "SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master ORDER BY rowid"
+        ).fetchall()
+    finally:
+        connection.text_factory = text_factory
+    return [(row[0], row[1], row[2], row[3], row[4]) for row in rows]
+
+
+def _require_loadable_schema(rows: list[_SchemaRow], page_count: int) -> None:
+    """Raise SQLite's own error when a writable connection could not load these schema rows.
+
+    The rows, from a file of `page_count` pages, are copied into an in-memory database whose
+    schema SQLite then loads in full, so the store file stays read-only. They are bound as values
+    and never executed as statements.
+    """
+
+    with closing(sqlite3.connect(":memory:", isolation_level=None)) as memory:
+        # WARN: A build that locks `sqlite_master` (Apple's does) refuses the copy, and verify
+        # with it. Python 3.12 and newer can lift the lock for this connection.
+        if sys.version_info >= (3, 12):
+            memory.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, False)
+        # A root page must exist in the file that names it, so the filler makes one per row. Pages
+        # 1 and 2 hold the schema and the filler's own row.
+        memory.execute(f"PRAGMA page_size = {_REPLAY_PAGE_SIZE}")
+        memory.execute("CREATE TABLE filler (pages)")
+        memory.execute(
+            "INSERT INTO filler VALUES (zeroblob(?))", ((len(rows) + 3) * _REPLAY_PAGE_SIZE,)
+        )
+        memory.execute("PRAGMA writable_schema = ON")
+        memory.execute("DELETE FROM sqlite_master")
+        # WARN: SQLite reads `sqlite_stat1` as it loads a schema, and with it any generated column
+        # a hostile store declared there, so no root is copied to page 2, which holds a row.
+        # SQLite also refuses an automatic index on page 1 and two indexes of one table on the same
+        # page, so page 1 stays page 1 and equal roots stay equal.
+        copied_roots = {0: 0, 1: 1}
+        for page, (kind, name, table, stored_root, sql) in enumerate(rows, start=3):
+            # The type is judged before the lookup, where 0.0 would equal 0. The range SQLite allows
+            # is the store's, not this copy's, and -1 is never in range.
+            root = stored_root if isinstance(stored_root, int) else -1
+            if root not in copied_roots:
+                copied_roots[root] = page if 1 < root <= page_count else -1
+            memory.execute(
+                "INSERT INTO sqlite_master (type, name, tbl_name, rootpage, sql) VALUES "
+                "(CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT), ?, CAST(? AS TEXT))",
+                (kind, name, table, copied_roots[root], sql),
+            )
+        memory.execute("PRAGMA writable_schema = RESET")
+        memory.execute("SELECT 1 FROM sqlite_master").fetchone()
+
+
 _STORAGE_CLASSES: dict[type, str] = {
     int: "integer",
     float: "real",
@@ -2281,7 +2360,7 @@ _UNDECODABLE_MESSAGE = "holds text that is not valid UTF-8"
 
 def _storage_error(
     context: str,
-    error: sqlite3.Error,
+    error: sqlite3.Error | UnicodeDecodeError,
     rollback_error: sqlite3.Error | None = None,
 ) -> EventStoreError:
     """Map any SQLite failure onto the store's error vocabulary.
@@ -2293,6 +2372,10 @@ def _storage_error(
     errors) becomes a plain ``EventStoreError`` that still carries SQLite's message.
     """
 
+    if isinstance(error, UnicodeDecodeError):
+        # SQLite's message quoted stored text, such as an object name, that `sqlite3` could not
+        # decode, so the failure itself is lost and only the damage is known.
+        return EventIntegrityError(f"{context}: SQLite's error message {_UNDECODABLE_MESSAGE}")
     if isinstance(error, sqlite3.OperationalError) and str(error).startswith(_UNDECODABLE_PREFIX):
         # `sqlite3` raises this one, not SQLite, so it carries no result name, and the text it
         # quotes is stored text: damaged history, never a busy or unavailable store.
@@ -2321,14 +2404,14 @@ def _transaction_error(
     return _storage_error(message, error, rollback_error)
 
 
-def _database_open_error(error: sqlite3.Error) -> EventStoreError:
+def _database_open_error(error: sqlite3.Error | UnicodeDecodeError) -> EventStoreError:
     """Map a failure while opening or reading a database header."""
 
     return _storage_error("could not open the database", error)
 
 
 class _sqlite_errors:
-    """Context that converts any escaping ``sqlite3.Error`` into a store error."""
+    """Context that converts any escaping SQLite failure into a store error."""
 
     def __init__(self, context: str) -> None:
         self.context = context
@@ -2342,7 +2425,7 @@ class _sqlite_errors:
         exc_value: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
-        if isinstance(exc_value, sqlite3.Error):
+        if isinstance(exc_value, (sqlite3.Error, UnicodeDecodeError)):
             raise _storage_error(self.context, exc_value) from exc_value
 
 

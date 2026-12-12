@@ -136,6 +136,16 @@ All notable project changes will be documented here.
   `<summary>` lines; no existing line moved or changed. Headings, the tables a section is read
   for, and every security requirement stay in the open.
 
+### Fixed
+
+- `store verify` refuses a store holding a malformed trigger on SQLite 3.55.0 and newer, as it
+  does on older versions and as every other command does (ADR 0004 amendment 2026-12-12). That
+  SQLite no longer parses triggers on a read-only connection, so verify exited 0 on such a store.
+- A damaged schema object name that SQLite quotes in its own error message is refused as
+  `store_integrity`. It ended `store verify` and the other store commands in a traceback.
+- `store verify` no longer ends in a traceback on an automatic index whose type is NULL or not
+  UTF-8. The second is reported as `schema_text_invalid`.
+
 ## 0.6.0a0 - 2026-11-28
 
 ### Added

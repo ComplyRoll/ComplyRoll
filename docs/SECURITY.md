@@ -366,7 +366,9 @@ those three match, and a test pins it.
   refused as `store_integrity`, naming the column and never its text, and `store verify` reports its
   row as `event_text_invalid` and walks on. A schema object the store never created that holds such
   text is refused the same way by every open, and `store verify` reports it as
-  `schema_text_invalid`. A value rewritten to another one `append` could have written is not
+  `schema_text_invalid`. A schema SQLite cannot load, a malformed trigger included, is refused by
+  every command on every SQLite version (ADR 0004, amendment 2026-12-12). A value rewritten to
+  another one `append` could have written is not
   detected. Store integrity errors never quote a name outside the grammar: the refusal of the name
   gives the rule it breaks, and a message that identifies its event or stream for another fault,
   such as a version gap or a digest mismatch, gives its length or storage class. A refusal, fault or

@@ -401,3 +401,35 @@ uncovered is documents: Markdown report files, and `stigroll`'s Markdown and CSV
 carry their text as written apart from the Markdown table escapes and the CSV formula
 neutralization. Help text and the usage block carry no input and print as argparse prints them.
 The function moved from the CLI module to `complyroll.terminal`, which both commands import.
+
+## Amendment 2026-12-12: a malformed trigger on SQLite 3.55
+
+The second 2026-10-21 amendment says SQLite refuses a schema object whose type or table is not
+UTF-8 when it loads the schema, so verify refuses it as every reader does. SQLite 3.55.0 no longer
+parses triggers on a read-only connection, which is the connection `store verify` opens; 3.54.0 and
+3.53.1 still do. There verify passed a store holding a malformed trigger, with exit 0 when nothing
+else was wrong, while every other command refused it. These rules bind from this date.
+
+- **Verify loads the schema as a writable connection would.** On SQLite 3.55.0 or newer, verify
+  copies the rows of `sqlite_master` into an empty in-memory database and has SQLite load that
+  schema, triggers included. Verify then ends in `store_integrity` with SQLite's own "malformed
+  database schema" message, as it does on an older SQLite, with no fault named. The rows are bound
+  as values and never executed as statements, a root page is judged against the store's own page
+  count, and the store file is still opened read-only.
+- **SQLite's own message can be undecodable.** It names the object it refuses, and `sqlite3` raises
+  `UnicodeDecodeError`, not one of its own errors, when that name is not UTF-8. That ended every
+  command in a traceback. It is now `store_integrity`, with a fixed message that quotes nothing.
+- **An automatic index can hold a damaged type.** SQLite checks the type of no automatic index, on
+  any version, so one that was not UTF-8 or NULL ended verify in a traceback. Text that is not UTF-8
+  is now `schema_text_invalid`, and NULL, which every other command reads past, is no fault.
+
+A trigger the store never created that SQLite can load is still not refused. The copy refuses any
+root page stored as something other than an integer, which SQLite never writes, though SQLite
+itself reads digits stored as a blob. A build of SQLite 3.55.0 or newer that locks `sqlite_master`,
+as Apple's 3.54.0 does, refuses the copy. Python 3.12 and newer lift the lock on the in-memory
+database. On Python 3.11 verify ends in an error rather than pass triggers it could not check; no
+such pairing has been tried. On any other build, no store a released build wrote is refused.
+
+Rejected: opening the store writable to verify it, which can checkpoint a write-ahead log into the
+file being inspected; and checking trigger rows in Python, a second parser that could disagree with
+SQLite.

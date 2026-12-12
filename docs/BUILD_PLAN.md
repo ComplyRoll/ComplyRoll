@@ -192,7 +192,7 @@ backlog. Each says so below.
 - HDF adapter (InSpec exec-json, native and `saf convert`). **Complete, 2026-09-29** (ADR 0013).
 - Initial cloud, container, or CSPM JSON adapter selected from design-partner demand. **Moved to
   Phase 3, 2026-11-14**, as a scope change: no design partner has asked for one, so nothing
-  selects the format yet.
+  selected the format then. Phase 3 now carries it (ADR 0021).
 - Git/deployment change-event ingestion. **Contract shipped, 2026-11-09** (ADR 0018): a
   provider-supplied change file is read per run with `--changes`, beside `--inventory`. Source
   adapters are not built. **Recorded in the store, 2026-11-12** (ADR 0018): `changes record` appends
@@ -260,9 +260,10 @@ backlog. Each says so below.
 
 Target: 4 to 6 weeks
 
-**Status: In progress, 2026-11-28** (started 2026-11-26). The first two deliverables below, the
+**Status: In progress, 2026-12-10** (started 2026-11-26). The first two deliverables below, the
 carried response-process item and its reporting lapse line, read Delivered or Met (ADR 0019 and
-ADR 0020). The other nine are not started, and no exit criterion below is met.
+ADR 0020). The third, the cloud adapter, reads Delivered, with limits named (ADR 0021). The
+other eight are not started, and no exit criterion below is met.
 
 ### Deliverables
 
@@ -304,7 +305,11 @@ ADR 0020). The other nine are not started, and no exit criterion below is met.
   windows are recorded. A run with no log records no reporting lapse, and no report flag records
   one.
 - Carried from Phase 2 as a scope change, 2026-11-14: an initial cloud, container, or CSPM JSON
-  adapter selected from design-partner demand.
+  adapter selected from design-partner demand. **Delivered, with limits named** (ADR 0021): no
+  design partner asked for a format, so Kyle chose OCSF JSON on 2026-12-06, and the reader takes
+  Prowler's Detection Finding file from an AWS, Azure, or GCP run. Other OCSF producers,
+  Kubernetes and the other Prowler providers, Prowler's compliance files, and files past the
+  ingest limits are not read; a reader for large files is left for a later pull request.
 - Versioned validation definitions with objectives, scope, schedule, code reference, and explicit
   pass/fail/unknown criteria.
 - Validation runs with coverage, result, evidence, freshness, and execution provenance.

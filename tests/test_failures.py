@@ -77,6 +77,14 @@ from complyroll.adapters.failures import (
     failure_class_for_codes,
 )
 from complyroll.adapters.hdf import HdfAdapter
+from complyroll.adapters.ocsf import (
+    COMPLIANCE_REFUSAL,
+    NO_PROVIDER_REFUSAL,
+    NOT_PROWLER_REFUSAL,
+    ROOT_REFUSAL,
+    TIME_REFUSAL,
+    ProwlerOcsfAdapter,
+)
 from complyroll.adapters.sarif import SarifAdapter
 from complyroll.adapters.stig import CklAdapter, CklbAdapter, XccdfAdapter
 from complyroll.models import (
@@ -128,7 +136,7 @@ GOOD_RULE: dict[str, Any] = {
 PASS_THROUGH_LEVELS = frozenset({("common.py", "emit"), ("failures.py", "failure_diagnostics")})
 
 # The source types every shipped adapter mints today; the walk may find more, never fewer.
-SHIPPED_SOURCE_TYPES = frozenset({"cklb", "ckl", "xccdf", "hdf", "sarif", "cyclonedx"})
+SHIPPED_SOURCE_TYPES = frozenset({"cklb", "ckl", "xccdf", "hdf", "sarif", "cyclonedx", "ocsf"})
 
 # *--- Helpers ---*
 
@@ -569,6 +577,30 @@ def _cdx_case(message: str, **members: Any) -> ParseErrorCase:
     )
 
 
+def _prowler_record(**members: Any) -> dict[str, Any]:
+    """Build a minimal Prowler AWS Detection Finding with the given members replaced."""
+    record: dict[str, Any] = {
+        "class_uid": 2004,
+        "metadata": {"event_code": "s3_bucket_default_encryption", "product": {"name": "Prowler"}},
+        "cloud": {"provider": "aws", "account": {"uid": "111122223333"}},
+        "resources": [{"uid": "arn:aws:s3:::logs.example.test"}],
+        "status_code": "FAIL",
+        "time": 1765368000,
+    }
+    return {**record, **members}
+
+
+def _ocsf_case(message: str, document: Any) -> ParseErrorCase:
+    """Build a Prowler OCSF refusal case reachable under a .ocsf.json name."""
+    return ParseErrorCase(
+        ProwlerOcsfAdapter,
+        ParsedDocument("json", document),
+        message,
+        "synthetic.ocsf.json",
+        json.dumps(document).encode("utf-8"),
+    )
+
+
 PARSE_ERROR_CASES = (
     ParseErrorCase(
         CklbAdapter,
@@ -721,6 +753,16 @@ PARSE_ERROR_CASES = (
         for metadata, check in CDX_REFUSED_IDENTITIES
         for extra in ({}, {"vulnerabilities": []})
     ),
+    # The root shape and each first-record gate of the Prowler reader (ADR 0021).
+    _ocsf_case(ROOT_REFUSAL, {}),
+    _ocsf_case(COMPLIANCE_REFUSAL, [_prowler_record(class_uid=2003)]),
+    _ocsf_case(NOT_PROWLER_REFUSAL, [_prowler_record(class_uid=2002)]),
+    _ocsf_case(NO_PROVIDER_REFUSAL, [_prowler_record(cloud={})]),
+    _ocsf_case(
+        "Prowler provider 'iac' is not read; this build reads aws, azure and gcp findings",
+        [_prowler_record(cloud={"provider": "iac", "account": {"uid": "iac"}})],
+    ),
+    _ocsf_case(TIME_REFUSAL, [_prowler_record(time="2025-12-10T12:00:00")]),
 )
 
 # *--- Classes ---*
@@ -1586,6 +1628,7 @@ class StructuredFieldTests(unittest.TestCase):
             (SarifAdapter, "synthetic.sarif", b"{}"),
             (HdfAdapter, "synthetic.hdf.json", b"{}"),
             (CycloneDxAdapter, "synthetic.cdx.json", b"{}"),
+            (ProwlerOcsfAdapter, "synthetic.ocsf.json", b"[]"),
         )
         raised: tuple[tuple[Exception, bool], ...] = (
             (AdapterParseError("synthetic refusal"), True),
@@ -1610,6 +1653,7 @@ class StructuredFieldTests(unittest.TestCase):
             "synthetic.xml": b"<Benchmark><TestResult>",
             "synthetic.sarif": b'{"version": "2.1.0", "runs": [',
             "synthetic.hdf.json": b'{"profiles": [',
+            "synthetic.ocsf.json": b'[{"class_uid": 2004},',
         }
         for name, content in truncated.items():
             with self.subTest(name=name):

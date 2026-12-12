@@ -87,9 +87,29 @@ The standard-library ingestion layer currently enforces:
   limit refuses the artifact
 - A bare `.json` file is read as CycloneDX only after its bounded parse has finished and the HDF
   sniff has declined it, and only when it has no `stigs` key and `bomFormat` is `CycloneDX`
-- SARIF, HDF, and CycloneDX diagnostics are coalesced per code per artifact, and each JSON path
-  and detail they carry is sanitized and cut at 512 characters, so one artifact's diagnostics
-  stay within about 56,000 characters whatever the input's size
+- For Prowler OCSF, at most `max_results_per_run` records per file, counted after the first
+  record passes the format gate, plus the SARIF observation limits and member caps. Records of
+  one check on one resource fold, so a file never yields more observations than records.
+  Exceeding the record bound, an observation limit (count, per-observation size, or total
+  bytes), or an input bound refuses the artifact. Ordinary evidence text over its cap is not a
+  refusal: it is cut, kept, and named with `evidence_truncated`. Two members are the
+  exceptions: an identity input (the check id or the composed resource id) over its cap is
+  refused as `identity_input_invalid`, never cut, and a `time` whose JSON text is over its cap is
+  not kept, though `truncated` names it. The byte, depth, and node bounds run first, for every
+  format: a file over 32 MiB is refused unread and is never recordable, and one over
+  the depth or node bound fails to parse and is recordable as the parse class, even a compliance
+  file the format gate would have named. The node bound is the working ceiling: plan by about 2,750
+  findings, at the 181 values a record that one real Azure lab run averaged (a mean from one run).
+  About 5,500 findings of the fixtures' smaller shape fit. Either way the record bound is a backstop
+  (ADR 0021 Decision 9).
+  A text member of non-Latin-1 or astral characters near the byte bound costs memory several
+  times its size while it is cleaned (about 640 MiB measured for a 31 MB title), a house property
+  of the shared sanitizer, bounded by the byte limit
+- A Prowler OCSF file is read only under a `.ocsf.json` name, in any letter case, and is never
+  sniffed: a bare `.json` file holding a Prowler array is read as CKLB and refused
+- SARIF, HDF, CycloneDX, and Prowler OCSF diagnostics are coalesced per code per artifact, and
+  each JSON path and detail they carry is sanitized and cut at 512 characters, so one artifact's
+  diagnostics stay within about 56,000 characters whatever the input's size
 - A lone surrogate code point in any JSON string or object key is refused at parse, for every
   JSON adapter
 - For a CISA KEV catalog supplied with `--kev`, 8 MiB maximum (the live feed is about 1.7 MB),
@@ -182,8 +202,12 @@ The standard-library ingestion layer currently enforces:
 
 Callers may lower these limits for their environment. Raising them is an explicit caller decision.
 Compatibility CSV output neutralizes formula-leading cells, and Markdown table output escapes raw
-HTML, delimiters, and embedded line breaks. Markdown link and image syntax is not yet neutralized;
-treat rendered roll-ups from untrusted checklists accordingly.
+HTML, delimiters, and embedded line breaks. Markdown link and image syntax is not yet neutralized,
+with one exception: the report twins escape the inline punctuation of a `cloud` resource id in the
+affected-resources line, the coverage and change tables, and the evidence lists (ADR 0021). A
+recorded gap case's Description and the diagnostic messages name the same id in prose, without that
+escape, so a link in an id stays live there. Treat rendered reports and roll-ups from untrusted
+files accordingly.
 
 <details>
 <summary>How the SARIF adapter refuses identity input and degrades evidence</summary>
@@ -234,16 +258,42 @@ an inventory or an empty BOM (K1, K2) that refusal is a format refusal, never a 
 purl is parsed by a function that never raises; a malformed escape or non-UTF-8 bytes make it a weak
 key with a warning, and a decoded `/` can never add a path segment. Case folding is ASCII only, so a
 package key does not depend on the interpreter's Unicode database. Neither does an identity check or
-evidence sanitizing: every caller of `identity_problem` and `sanitize` (the SARIF, HDF and CycloneDX
-adapters, the KEV and inventory readers, and the detection-failure and duplicate-artifact
-diagnostics) reads the frozen Unicode 16.0.0 category table in `adapters/categories.py`, so 3.11,
-whose database calls U+13439 to U+1343F unassigned, refuses them as 3.14 does. The CKLB, CKL and
-XCCDF readers make no identity check. Purls, BOM-Links, external
-references, and every other URL in a document are text: nothing is opened, resolved, or fetched, and
-no other document is joined. A standalone VEX document is refused, and an embedded analysis is
-recorded as metadata that never changes a disposition, so a supplier's statement cannot close a
-case, and a judged record never counts toward verifying coverage. Component names, versions,
-descriptions, and analysis details are evidence, sanitized and cut at the shared caps.
+evidence sanitizing: every caller of `identity_problem` and `sanitize` (the SARIF, HDF, CycloneDX
+and Prowler OCSF adapters, the KEV and inventory readers, and the detection-failure and
+duplicate-artifact diagnostics) reads the frozen Unicode 16.0.0 category table in
+`adapters/categories.py`, so 3.11, whose database calls U+13439 to U+1343F unassigned, refuses
+them as 3.14 does. The CKLB, CKL and XCCDF readers make no identity check. Purls, BOM-Links,
+external references, and every other URL in a document are text: nothing is opened, resolved,
+or fetched, and no other document is joined. A standalone VEX document is refused, and an
+embedded analysis is recorded as metadata that never changes a disposition, so a supplier's
+statement cannot close a case, and a judged record never counts toward verifying coverage.
+Component names, versions, descriptions, and analysis details are evidence, sanitized and cut at
+the shared caps.
+
+</details>
+
+<details>
+<summary>How the Prowler OCSF adapter treats identity inputs, unread members and providers</summary>
+
+The Prowler OCSF adapter follows the same rule (ADR 0021). The check id and the composed `cloud`
+resource id are identity inputs, checked after surrounding whitespace is stripped: over 512
+characters, or carrying a control, format, or line-separator code point, they are ERROR
+`identity_input_invalid` and the whole file is withheld, never repaired; a file whose only record
+fails this way is a recordable content failure, since nothing passed to withhold. A lone
+surrogate never reaches the check, since the bounded parse refuses it first. The id starts with
+the kind tag, `acct:` or `acct-name:`, and then the provider, one of three fixed names; the
+account, and under the name fallback the region and the resource type, are the escaped segments,
+so none of them can forge a path segment, and the uid or name follows last, stripped of
+surrounding whitespace and not escaped. Titles,
+descriptions, status details, and every metadata value but `time` are evidence, sanitized and cut
+at the shared caps with the cut members named; `time` is kept as JSON with every character
+outside printable ASCII escaped, or, when that text passes 512 characters, not kept and named as
+cut. `unmapped`, `remediation`, and a resource's `data` member
+are never read, so Prowler's control mappings, remediation links, and the provider's raw resource
+object cost nothing beyond the parse bounds. A provider the adapter does not read is named in its
+refusal only after two steps: `quoted` takes the quoted form of a bounded prefix, then
+`diagnostic_text` sanitizes and cuts that text. A muted finding keeps its disposition, so a mute
+set in Prowler cannot close a case. Nothing is opened, resolved, or fetched.
 
 </details>
 

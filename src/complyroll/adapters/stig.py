@@ -42,6 +42,7 @@ from .cyclonedx import (
     looks_like_cyclonedx,
 )
 from .hdf import HDF_MEDIA_TYPE, HDF_PARSER_VERSION, HdfAdapter, looks_like_hdf
+from .ocsf import OCSF_MEDIA_TYPE, OCSF_PARSER_VERSION, ProwlerOcsfAdapter
 from .safeio import (
     DEFAULT_LIMITS,
     IngestLimits,
@@ -595,7 +596,7 @@ def ingest_stig_artifact(
     ingested_at: datetime | None = None,
     limits: IngestLimits = DEFAULT_LIMITS,
 ) -> IngestResult:
-    """Ingest one CKLB, CKL, XCCDF, ARF, SARIF, HDF, or CycloneDX artifact offline."""
+    """Ingest one CKLB, CKL, XCCDF, ARF, SARIF, HDF, CycloneDX, or Prowler OCSF file offline."""
 
     path = Path(path)
     now = ingested_at or datetime.now(UTC)
@@ -612,7 +613,15 @@ def ingest_stig_artifact(
         )
 
     suffix = path.suffix.lower()
-    adapter: CklbAdapter | CklAdapter | XccdfAdapter | SarifAdapter | HdfAdapter | CycloneDxAdapter
+    adapter: (
+        CklbAdapter
+        | CklAdapter
+        | XccdfAdapter
+        | SarifAdapter
+        | HdfAdapter
+        | CycloneDxAdapter
+        | ProwlerOcsfAdapter
+    )
     document: ParsedDocument
     artifact: ArtifactProvenance
     try:
@@ -641,6 +650,19 @@ def ingest_stig_artifact(
         # A CycloneDX file under its conventional name is never sniffed (ADR 0016).
         elif path.name.lower().endswith(".cdx.json"):
             adapter = CycloneDxAdapter(limits)
+            artifact = _artifact(
+                path,
+                content,
+                adapter_name=adapter.name,
+                adapter_version=adapter.version,
+                media_type=adapter.media_type,
+                ingested_at=now,
+            )
+            document = ParsedDocument("json", parse_json_bounded(content, limits))
+        # A Prowler OCSF file is read under its conventional name only: it is never sniffed,
+        # and a bare .json is never read as one (ADR 0021, ruling I).
+        elif path.name.lower().endswith(".ocsf.json"):
+            adapter = ProwlerOcsfAdapter(limits)
             artifact = _artifact(
                 path,
                 content,
@@ -720,6 +742,9 @@ def ingest_stig_artifact(
         elif path.name.lower().endswith(".cdx.json"):
             name, version = CycloneDxAdapter.name, CYCLONEDX_PARSER_VERSION
             media_type = CYCLONEDX_MEDIA_TYPE
+        elif path.name.lower().endswith(".ocsf.json"):
+            name, version = ProwlerOcsfAdapter.name, OCSF_PARSER_VERSION
+            media_type = OCSF_MEDIA_TYPE
         elif suffix in {".cklb", ".json"}:
             name, version = CklbAdapter.name, CklbAdapter.version
             media_type = CklbAdapter.media_type

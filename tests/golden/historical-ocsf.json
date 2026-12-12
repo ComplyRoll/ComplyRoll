@@ -1,0 +1,388 @@
+{
+  "acceptedVulnerabilities": [],
+  "activeVulnerabilities": [
+    {
+      "detection": {
+        "detectedAt": "2025-12-09T08:41:05Z",
+        "detectionSource": "prowler"
+      },
+      "overdueStatus": {
+        "isOverdue": false
+      },
+      "providerTrackingId": "case-46b483e05129dc6a",
+      "vulnerabilityDescription": "appinsights_ensure_is_configured: Ensure Application Insights are Configured.",
+      "x-complyroll": {
+        "deadlines": [
+          {
+            "anchor": "detection",
+            "dueAt": "2025-12-14T08:41:05Z",
+            "force": "SHOULD",
+            "ruleId": "VER-TFR-EVU",
+            "ruleName": "Evaluate Vulnerabilities Quickly",
+            "satisfied": false,
+            "startAt": "2025-12-09T08:41:05Z",
+            "timeframe": {
+              "amount": 5,
+              "unit": "days"
+            }
+          }
+        ],
+        "detectedAtSource": "artifact",
+        "evaluator": null,
+        "observationIds": [
+          "obs-4b1fc68950f2e66697b3fee05c46555e5d15399ae5b36cab941cd483388fff20",
+          "obs-145ef1247062658938587dc3bfbc4f506f35293aaa0542585a1bedefe3c6f9fc"
+        ],
+        "rationale": null,
+        "remediated": false,
+        "resources": [
+          {
+            "resourceId": "acct:azure:3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85/AppInsights",
+            "resourceType": "cloud"
+          },
+          {
+            "resourceId": "acct:azure:sandbox%2Fdev%25test/AppInsights",
+            "resourceType": "cloud"
+          }
+        ],
+        "sourceIdentifiers": [],
+        "untimestampedObservationIds": []
+      }
+    },
+    {
+      "detection": {
+        "detectedAt": "2025-12-10T22:03:51Z",
+        "detectionSource": "prowler"
+      },
+      "overdueStatus": {
+        "isOverdue": false
+      },
+      "providerTrackingId": "case-187e25cacdf745e3",
+      "vulnerabilityDescription": "cloudsql_instance_automated_backups: Ensure That Cloud SQL Database Instances Are Configured With Automated Backups",
+      "x-complyroll": {
+        "deadlines": [
+          {
+            "anchor": "detection",
+            "dueAt": "2025-12-15T22:03:51Z",
+            "force": "SHOULD",
+            "ruleId": "VER-TFR-EVU",
+            "ruleName": "Evaluate Vulnerabilities Quickly",
+            "satisfied": false,
+            "startAt": "2025-12-10T22:03:51Z",
+            "timeframe": {
+              "amount": 5,
+              "unit": "days"
+            }
+          }
+        ],
+        "detectedAtSource": "artifact",
+        "evaluator": null,
+        "observationIds": [
+          "obs-68102d912b53184a4909195564c4f520fa40c768fece8880db3fcdcde7c321a6"
+        ],
+        "rationale": null,
+        "remediated": false,
+        "resources": [
+          {
+            "resourceId": "acct-name:gcp:example-project-1/us-central1/DatabaseInstance/sql-example-test",
+            "resourceType": "cloud"
+          }
+        ],
+        "sourceIdentifiers": [],
+        "untimestampedObservationIds": []
+      }
+    },
+    {
+      "detection": {
+        "detectedAt": "2025-12-08T16:14:27Z",
+        "detectionSource": "prowler"
+      },
+      "overdueStatus": {
+        "isOverdue": false
+      },
+      "providerTrackingId": "case-ac415960a00446f7",
+      "vulnerabilityDescription": "cloudwatch_log_group_retention_policy_specific_days_enabled: CloudWatch log group retention is set to at least the configured days",
+      "x-complyroll": {
+        "deadlines": [
+          {
+            "anchor": "detection",
+            "dueAt": "2025-12-13T16:14:27Z",
+            "force": "SHOULD",
+            "ruleId": "VER-TFR-EVU",
+            "ruleName": "Evaluate Vulnerabilities Quickly",
+            "satisfied": false,
+            "startAt": "2025-12-08T16:14:27Z",
+            "timeframe": {
+              "amount": 5,
+              "unit": "days"
+            }
+          }
+        ],
+        "detectedAtSource": "artifact",
+        "evaluator": null,
+        "observationIds": [
+          "obs-59c6ab01963b45bb1f9aea3276eb5f916c8ca4456ce867285fa463acb267c576"
+        ],
+        "rationale": null,
+        "remediated": false,
+        "resources": [
+          {
+            "resourceId": "acct:aws:111122223333/arn:aws:logs:us-east-1:111122223333:log-group:/app/orders.example.test:*",
+            "resourceType": "cloud"
+          }
+        ],
+        "sourceIdentifiers": [],
+        "untimestampedObservationIds": []
+      }
+    },
+    {
+      "detection": {
+        "detectedAt": "2025-12-10T22:03:51Z",
+        "detectionSource": "prowler"
+      },
+      "overdueStatus": {
+        "isOverdue": false
+      },
+      "providerTrackingId": "case-21aabe05a7abdbd8",
+      "vulnerabilityDescription": "compute_firewall_ssh_access_from_the_internet_allowed: Ensure That SSH Access Is Restricted From the Internet",
+      "x-complyroll": {
+        "deadlines": [
+          {
+            "anchor": "detection",
+            "dueAt": "2025-12-15T22:03:51Z",
+            "force": "SHOULD",
+            "ruleId": "VER-TFR-EVU",
+            "ruleName": "Evaluate Vulnerabilities Quickly",
+            "satisfied": false,
+            "startAt": "2025-12-10T22:03:51Z",
+            "timeframe": {
+              "amount": 5,
+              "unit": "days"
+            }
+          }
+        ],
+        "detectedAtSource": "artifact",
+        "evaluator": null,
+        "observationIds": [
+          "obs-f22732584ef280ee620f7d323ac21a6351790708b0911598f6ec2b2330209a3e"
+        ],
+        "rationale": null,
+        "remediated": false,
+        "resources": [
+          {
+            "resourceId": "acct:gcp:example-project-1/4100000000000000001",
+            "resourceType": "cloud"
+          }
+        ],
+        "sourceIdentifiers": [],
+        "untimestampedObservationIds": []
+      }
+    },
+    {
+      "detection": {
+        "detectedAt": "2025-12-08T16:14:27Z",
+        "detectionSource": "prowler"
+      },
+      "overdueStatus": {
+        "isOverdue": false
+      },
+      "providerTrackingId": "case-5615f451149786cc",
+      "vulnerabilityDescription": "iam_root_mfa_enabled: Root account has MFA enabled",
+      "x-complyroll": {
+        "deadlines": [
+          {
+            "anchor": "detection",
+            "dueAt": "2025-12-13T16:14:27Z",
+            "force": "SHOULD",
+            "ruleId": "VER-TFR-EVU",
+            "ruleName": "Evaluate Vulnerabilities Quickly",
+            "satisfied": false,
+            "startAt": "2025-12-08T16:14:27Z",
+            "timeframe": {
+              "amount": 5,
+              "unit": "days"
+            }
+          }
+        ],
+        "detectedAtSource": "artifact",
+        "evaluator": null,
+        "observationIds": [
+          "obs-a74ff59faac80476a29e86596d78d6ec414b2f7caab83b91cad3dab5b9350a35"
+        ],
+        "rationale": null,
+        "remediated": false,
+        "resources": [
+          {
+            "resourceId": "acct:aws:111122223333/arn:aws:iam::111122223333:root",
+            "resourceType": "cloud"
+          }
+        ],
+        "sourceIdentifiers": [],
+        "untimestampedObservationIds": []
+      }
+    },
+    {
+      "detection": {
+        "detectedAt": "2025-12-08T16:14:27Z",
+        "detectionSource": "prowler"
+      },
+      "overdueStatus": {
+        "isOverdue": false
+      },
+      "providerTrackingId": "case-ef4865e03397606b",
+      "vulnerabilityDescription": "s3_bucket_level_public_access_block: S3 bucket has Block Public Access enabled",
+      "x-complyroll": {
+        "deadlines": [
+          {
+            "anchor": "detection",
+            "dueAt": "2025-12-13T16:14:27Z",
+            "force": "SHOULD",
+            "ruleId": "VER-TFR-EVU",
+            "ruleName": "Evaluate Vulnerabilities Quickly",
+            "satisfied": false,
+            "startAt": "2025-12-08T16:14:27Z",
+            "timeframe": {
+              "amount": 5,
+              "unit": "days"
+            }
+          }
+        ],
+        "detectedAtSource": "artifact",
+        "evaluator": null,
+        "observationIds": [
+          "obs-a59ff6629a22e38d13e2054160ec47ac5a2bbf8fd1054c4d941d45669fdb729e"
+        ],
+        "rationale": null,
+        "remediated": false,
+        "resources": [
+          {
+            "resourceId": "acct:aws:111122223333/arn:aws:s3:::assets.example.test",
+            "resourceType": "cloud"
+          }
+        ],
+        "sourceIdentifiers": [],
+        "untimestampedObservationIds": []
+      }
+    },
+    {
+      "detection": {
+        "detectedAt": "2025-12-09T08:41:05Z",
+        "detectionSource": "prowler"
+      },
+      "overdueStatus": {
+        "isOverdue": false
+      },
+      "providerTrackingId": "case-9f3d71256d02f625",
+      "vulnerabilityDescription": "storage_ensure_minimum_tls_version_12: Ensure the Minimum TLS version for storage accounts is set to Version 1.2",
+      "x-complyroll": {
+        "deadlines": [
+          {
+            "anchor": "detection",
+            "dueAt": "2025-12-14T08:41:05Z",
+            "force": "SHOULD",
+            "ruleId": "VER-TFR-EVU",
+            "ruleName": "Evaluate Vulnerabilities Quickly",
+            "satisfied": false,
+            "startAt": "2025-12-09T08:41:05Z",
+            "timeframe": {
+              "amount": 5,
+              "unit": "days"
+            }
+          }
+        ],
+        "detectedAtSource": "artifact",
+        "evaluator": null,
+        "observationIds": [
+          "obs-27113eb9a0967552c8a6014ec919a83cfdd91a0f5385dbdb8ac6d8f7f596b537"
+        ],
+        "rationale": null,
+        "remediated": false,
+        "resources": [
+          {
+            "resourceId": "acct:azure:3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85//subscriptions/3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85/resourceGroups/rg-web-example-test/providers/Microsoft.Storage/storageAccounts/stexampletest01",
+            "resourceType": "cloud"
+          }
+        ],
+        "sourceIdentifiers": [],
+        "untimestampedObservationIds": []
+      }
+    }
+  ],
+  "certificationPackageOverviewUri": "https://example.test/cpo",
+  "generatedAt": "2025-12-11T12:00:00Z",
+  "x-complyroll": {
+    "artifacts": [
+      {
+        "name": "prowler-aws.ocsf.json",
+        "observationCount": 5,
+        "parser": "complyroll.ocsf.prowler",
+        "parserVersion": "1",
+        "sha256": "53ba65e85f40f0314560468a83fb04deaa540f24728e1fb9e92a822ec150af8b",
+        "sizeBytes": 15690
+      },
+      {
+        "name": "prowler-azure.ocsf.json",
+        "observationCount": 4,
+        "parser": "complyroll.ocsf.prowler",
+        "parserVersion": "1",
+        "sha256": "e2865269f69a3233ef14d518c4335ab2b87bda5528fb218767f9c315c15d7bb6",
+        "sizeBytes": 11624
+      },
+      {
+        "name": "prowler-gcp.ocsf.json",
+        "observationCount": 3,
+        "parser": "complyroll.ocsf.prowler",
+        "parserVersion": "1",
+        "sha256": "63f36a7dbc7e16b473a9c858054c2b66df4ee0c51288db2eda0e6c8371bd47aa",
+        "sizeBytes": 11105
+      }
+    ],
+    "calendarTimezone": "UTC",
+    "certificationClass": "C",
+    "detectionTimeAttestation": null,
+    "diagnostics": [
+      {
+        "code": "resource_identity_fallback",
+        "level": "warning",
+        "location": "prowler-gcp.ocsf.json",
+        "message": "resource uid is absent, blank, or not a string; the region, resource type, and name are its identity under acct-name: (1 occurrence: [2].resources[0].uid)"
+      },
+      {
+        "code": "results_collapsed",
+        "level": "info",
+        "location": "prowler-gcp.ocsf.json",
+        "message": "result folded into an observation that shares its identity (1 occurrence: [3])"
+      },
+      {
+        "code": "results_suppressed",
+        "level": "warning",
+        "location": "prowler-aws.ocsf.json",
+        "message": "finding is muted in Prowler (status_id 3); its disposition is unchanged (1 occurrence: [4].status_id)"
+      }
+    ],
+    "disclaimer": "Generated by ComplyRoll; informational; not a FedRAMP® determination; the provider remains responsible for compliance with the FedRAMP Consolidated Rules for 2026.",
+    "generatedAt": "2025-12-11T12:00:00Z",
+    "generator": {
+      "name": "complyroll",
+      "version": "0.6.0a0"
+    },
+    "parserVersions": {
+      "complyroll.ocsf.prowler": "1"
+    },
+    "rulesSource": {
+      "commit": "43e916b3ad2c2a82b1bc682df894ec10de25f195",
+      "datasetBaseline": "CR26",
+      "datasetLastUpdated": "2026-12-03",
+      "datasetVersion": "33",
+      "repository": "https://github.com/FedRAMP/rules",
+      "sha256": "f3f4efc9a25ce2610e6a5469c43b7ee77afb8029601272f01a688b89f83e8de4"
+    },
+    "schemaSource": {
+      "commit": "8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c",
+      "repository": "https://github.com/FedRAMP/schemas",
+      "schemaId": "https://fedramp.gov/schemas/fedramp-historical-ver-activity-schema-2026-06-24.json",
+      "schemaVersion": "0.1.1",
+      "sha256": "dbbddb51ee25bfe9568c1dcfe1047ea206539dc91dad1fd2658f1a5accf2a6fb"
+    }
+  }
+}

@@ -1,0 +1,365 @@
+[{
+    "message": "Project example-project-1 does not have active API Keys.",
+    "metadata": {
+        "event_code": "apikeys_key_exists",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.4.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "100000000001",
+        "version": "1.4.0"
+    },
+    "severity_id": 2,
+    "severity": "Low",
+    "status": "New",
+    "status_code": "PASS",
+    "status_detail": "Project example-project-1 does not have active API Keys.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {}
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765404231,
+        "created_time_dt": "2025-12-10T22:03:51.660042",
+        "desc": "Synthetic: checks that the project holds no API keys.",
+        "product_uid": "prowler",
+        "title": "Ensure API Keys Only Exist for Active Services",
+        "types": [],
+        "uid": "prowler-gcp-apikeys_key_exists-example-project-1-global-Example Project"
+    },
+    "resources": [
+        {
+            "region": "global",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "apikeys"
+            },
+            "labels": [],
+            "name": "Example Project",
+            "type": "API Key",
+            "uid": "example-project-1"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "Example Project",
+            "type": "GCP Account",
+            "type_id": 5,
+            "uid": "example-project-1",
+            "labels": [
+                "env:lab"
+            ]
+        },
+        "org": {
+            "name": "example.test",
+            "uid": "100000000001"
+        },
+        "provider": "gcp",
+        "region": "global"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for apikeys_key_exists.",
+        "references": [
+            "https://docs.example.test/prowler/apikeys_key_exists"
+        ]
+    },
+    "risk_details": "Synthetic risk for apikeys_key_exists.",
+    "time": 1765404231,
+    "time_dt": "2025-12-10T22:03:51.660042",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "Firewall fw-allow-ssh does expose port 22 (SSH) to the internet.",
+    "metadata": {
+        "event_code": "compute_firewall_ssh_access_from_the_internet_allowed",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.4.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "100000000001",
+        "version": "1.4.0"
+    },
+    "severity_id": 5,
+    "severity": "Critical",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "Firewall fw-allow-ssh does expose port 22 (SSH) to the internet.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {}
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765404231,
+        "created_time_dt": "2025-12-10T22:03:51.660042",
+        "desc": "Synthetic: checks for firewall rules that open port 22 to 0.0.0.0/0.",
+        "product_uid": "prowler",
+        "title": "Ensure That SSH Access Is Restricted From the Internet",
+        "types": [],
+        "uid": "prowler-gcp-compute_firewall_ssh_access_from_the_internet_allowed-example-project-1-global-fw-allow-ssh"
+    },
+    "resources": [
+        {
+            "region": "global",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "compute"
+            },
+            "labels": [],
+            "name": "fw-allow-ssh",
+            "type": "FirewallRule",
+            "uid": "4100000000000000001"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "Example Project",
+            "type": "GCP Account",
+            "type_id": 5,
+            "uid": "example-project-1",
+            "labels": [
+                "env:lab"
+            ]
+        },
+        "org": {
+            "name": "example.test",
+            "uid": "100000000001"
+        },
+        "provider": "gcp",
+        "region": "global"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for compute_firewall_ssh_access_from_the_internet_allowed.",
+        "references": [
+            "https://docs.example.test/prowler/compute_firewall_ssh_access_from_the_internet_allowed"
+        ]
+    },
+    "risk_details": "Synthetic risk for compute_firewall_ssh_access_from_the_internet_allowed.",
+    "time": 1765404231,
+    "time_dt": "2025-12-10T22:03:51.660042",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "Database Instance sql-example-test does not have automated backups configured.",
+    "metadata": {
+        "event_code": "cloudsql_instance_automated_backups",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.4.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "100000000001",
+        "version": "1.4.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "Database Instance sql-example-test does not have automated backups configured.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {}
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765404231,
+        "created_time_dt": "2025-12-10T22:03:51.660042",
+        "desc": "Synthetic: checks that each Cloud SQL instance takes automated backups.",
+        "product_uid": "prowler",
+        "title": "Ensure That Cloud SQL Database Instances Are Configured With Automated Backups",
+        "types": [],
+        "uid": "prowler-gcp-cloudsql_instance_automated_backups-example-project-1-us-central1-sql-example-test"
+    },
+    "resources": [
+        {
+            "region": "us-central1",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "cloudsql"
+            },
+            "labels": [],
+            "name": "sql-example-test",
+            "type": "DatabaseInstance",
+            "uid": ""
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "Example Project",
+            "type": "GCP Account",
+            "type_id": 5,
+            "uid": "example-project-1",
+            "labels": [
+                "env:lab"
+            ]
+        },
+        "org": {
+            "name": "example.test",
+            "uid": "100000000001"
+        },
+        "provider": "gcp",
+        "region": "us-central1"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for cloudsql_instance_automated_backups.",
+        "references": [
+            "https://docs.example.test/prowler/cloudsql_instance_automated_backups"
+        ]
+    },
+    "risk_details": "Synthetic risk for cloudsql_instance_automated_backups.",
+    "time": 1765404231,
+    "time_dt": "2025-12-10T22:03:51.660042",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "Firewall fw-allow-ssh does expose port 22 (SSH) to the internet.",
+    "metadata": {
+        "event_code": "compute_firewall_ssh_access_from_the_internet_allowed",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.4.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "100000000001",
+        "version": "1.4.0"
+    },
+    "severity_id": 5,
+    "severity": "Critical",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "Firewall fw-allow-ssh does expose port 22 (SSH) to the internet.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {}
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765404231,
+        "created_time_dt": "2025-12-10T22:03:51.660042",
+        "desc": "Synthetic: checks for firewall rules that open port 22 to 0.0.0.0/0.",
+        "product_uid": "prowler",
+        "title": "Ensure That SSH Access Is Restricted From the Internet",
+        "types": [],
+        "uid": "prowler-gcp-compute_firewall_ssh_access_from_the_internet_allowed-example-project-1-global-fw-allow-ssh"
+    },
+    "resources": [
+        {
+            "region": "global",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "compute"
+            },
+            "labels": [],
+            "name": "fw-allow-ssh",
+            "type": "FirewallRule",
+            "uid": "4100000000000000001"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "Example Project",
+            "type": "GCP Account",
+            "type_id": 5,
+            "uid": "example-project-1",
+            "labels": [
+                "env:lab"
+            ]
+        },
+        "org": {
+            "name": "example.test",
+            "uid": "100000000001"
+        },
+        "provider": "gcp",
+        "region": "global"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for compute_firewall_ssh_access_from_the_internet_allowed.",
+        "references": [
+            "https://docs.example.test/prowler/compute_firewall_ssh_access_from_the_internet_allowed"
+        ]
+    },
+    "risk_details": "Synthetic risk for compute_firewall_ssh_access_from_the_internet_allowed.",
+    "time": 1765404231,
+    "time_dt": "2025-12-10T22:03:51.660042",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+}]

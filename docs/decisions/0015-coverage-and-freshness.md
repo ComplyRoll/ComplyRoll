@@ -951,3 +951,19 @@ edited.
   2026-11-14. `REPORT_DIAGNOSTIC_CODES` gains no code.
 - **The `cases list` column covers the new kind.** A lapsed reporting cycle case shows its context
   key in the `CONTEXT KEY` column, which also appears once the store holds one.
+
+## Amendment (2026-12-10): Prowler OCSF evidence reads under Decision 7 unchanged
+
+ADR 0021 adds observations on a new resource type, `cloud`, with ids of the form
+`acct:<provider>:<account>/<uid>` or `acct-name:<provider>:<account>/<region>/<type>/<name>`.
+Coverage reads them under Decision 7 with no change: a Prowler FAIL (OPEN) or PASS with a usable
+source clock by the cutoff verifies a machine-based entry, a MANUAL (NOT_REVIEWED) or UNKNOWN one
+with such a clock examines without verifying, and one with no clock, whatever its result, neither
+verifies nor examines and is listed separately as untimed evidence, as for every source but
+CycloneDX. Two exceptions hold: evidence dated after a resource's decommissioning is listed
+separately and sets no clock, and evidence for a resource with no inventory entry, dated by the
+cutoff or untimed, is only counted in the unregistered list. Matching stays exact, so an entry names
+the observation's resource id, in whichever form it was minted, or carries it as an alias; an entry
+keyed by a bare ARN matches only through such an alias. Decision 5's cap of 20,000 entries is
+unchanged, and a real cloud estate's resources can approach it. No golden of this record moved;
+`vdt-ocsf-coverage` is new.

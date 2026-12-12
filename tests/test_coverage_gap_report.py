@@ -29,6 +29,7 @@ from test_cli import (
     HISTORICAL_ARGUMENTS,
     HISTORICAL_REPORTING_ARGUMENTS,
     LAPSED_REPORTING_ARGUMENTS,
+    OCSF_COVERAGE_ARGUMENTS,
     PLANNED_ARGUMENTS,
     RECURRENCE_ARGUMENTS,
     REPORT_ARGUMENTS,
@@ -44,6 +45,7 @@ from test_coverage import derive, host, inventory_of, policy, resource_of
 from test_coverage_report import TIMED_ARTIFACTS, TIMED_INVENTORY, TIMED_OPTIONS
 from test_cyclonedx import compile_cyclonedx_golden, compile_cyclonedx_historical_golden
 from test_hdf import compile_hdf_golden
+from test_ocsf import compile_ocsf_golden, compile_ocsf_historical_golden
 from test_reports import (
     ACCEPTED_EVALUATIONS,
     ARTIFACTS,
@@ -724,6 +726,7 @@ class GoldenRegistryTests(unittest.TestCase):
             "vdt-coverage": (COVERAGE_ARGUMENTS, 0),
             "vdt-coverage-timed": (timed_argv(), 0),
             "vdt-cyclonedx-coverage": (CYCLONEDX_COVERAGE_ARGUMENTS, 0),
+            "vdt-ocsf-coverage": (OCSF_COVERAGE_ARGUMENTS, 0),
             "vdt-changes": (CHANGES_ARGUMENTS, 0),
             "vdt-changes-timed": (timed_changes_argv(), 0),
             "vdt-recurrence-warning": (RECURRENCE_ARGUMENTS, 0),
@@ -738,6 +741,8 @@ class GoldenRegistryTests(unittest.TestCase):
             "vdt-hdf": compile_hdf_golden(),
             "vdt-cyclonedx": compile_cyclonedx_golden(),
             "historical-cyclonedx": compile_cyclonedx_historical_golden(),
+            "vdt-ocsf": compile_ocsf_golden(),
+            "historical-ocsf": compile_ocsf_historical_golden(),
         }
         reports = {
             path.stem

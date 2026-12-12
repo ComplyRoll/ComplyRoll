@@ -21,6 +21,7 @@ from .failures import (
     system_observation_for,
 )
 from .hdf import HDF_PARSER_VERSION, HdfAdapter
+from .ocsf import OCSF_PARSER_VERSION, ProwlerOcsfAdapter
 from .safeio import DEFAULT_LIMITS, IngestLimits, InputLimitError, UnsafeXmlError
 from .sarif import SARIF_PARSER_VERSION, SarifAdapter
 from .stig import (
@@ -55,6 +56,8 @@ __all__ = [
     "IngestLimits",
     "IngestResult",
     "InputLimitError",
+    "OCSF_PARSER_VERSION",
+    "ProwlerOcsfAdapter",
     "SARIF_PARSER_VERSION",
     "SarifAdapter",
     "SourceAdapter",

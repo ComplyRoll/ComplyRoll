@@ -94,8 +94,8 @@ reductions that passed, the reporting clocks, and the Python API.
 
 ## What it does
 
-- Ingests CKLB, CKL, XCCDF, ARF, SARIF, HDF, and CycloneDX files as immutable observations that
-  keep the artifact digest, parser identity, and timestamps.
+- Ingests CKLB, CKL, XCCDF, ARF, SARIF, HDF, CycloneDX, and Prowler OCSF files as immutable
+  observations that keep the artifact digest, parser identity, and timestamps.
 - Compiles the Vulnerability Detail, Accepted Vulnerability Information, and Historical VER
   Activity reports, each with a Markdown twin from the same records, and validates a report
   offline against the pinned official schema.
@@ -131,9 +131,11 @@ unreleased.
 
 Phase 2 closed on its exit criteria, with three deliverables moved on as a recorded scope change.
 Phase 3 has its first slice: failures in the response process recorded as cases
-([ADR 0019][adr-0019]) and the two reporting clocks ([ADR 0020][adr-0020]). Not yet built in it,
-among others: a cloud, container, or CSPM adapter, validation definitions and runs, and KSI and
-SDR evidence. HTML report output and SPDX input are not built either.
+([ADR 0019][adr-0019]) and the two reporting clocks ([ADR 0020][adr-0020]). It also has a first
+cloud posture reader, for Prowler's OCSF findings file from an AWS, Azure, or GCP run
+([ADR 0021][adr-0021]); other producers, Kubernetes, and files past the ingest limits are not read.
+Not yet built in it, among others: validation definitions and runs, and KSI and SDR evidence.
+HTML report output and SPDX input are not built either.
 [`docs/BUILD_PLAN.md`][build-plan] has the full list.
 
 </details>
@@ -253,6 +255,7 @@ Program Management Office.
 [adr-0008]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/decisions/0008-persisted-history-and-event-sourced-rebuild.md
 [adr-0019]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/decisions/0019-response-process-failures.md
 [adr-0020]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/decisions/0020-reporting-recurrence-clocks.md
+[adr-0021]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/decisions/0021-prowler-ocsf-adapter.md
 [agents]: https://github.com/ComplyRoll/ComplyRoll/blob/main/AGENTS.md
 [architecture]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/ARCHITECTURE.md
 [build-plan]: https://github.com/ComplyRoll/ComplyRoll/blob/main/docs/BUILD_PLAN.md

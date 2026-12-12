@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 from test_cyclonedx import compile_cyclonedx_golden, compile_cyclonedx_historical_golden
 from test_hdf import compile_hdf_golden
+from test_ocsf import compile_ocsf_golden, compile_ocsf_historical_golden
 from test_replay import bumped, moved
 from test_sarif import compile_sarif_golden, make_log, make_result, make_run
 from test_store import plant_undecodable_schema_object, retype_sequence_as_text
@@ -203,6 +204,31 @@ CYCLONEDX_COVERAGE_ARGUMENTS = (
     "2026-10-31T23:59:59Z",
     "--inventory",
     str(CYCLONEDX_INVENTORY),
+)
+#: The `vdt-ocsf-coverage` run: the AWS, Azure and GCP Prowler files over an inventory of
+#: cloud resources keyed in the `acct:<provider>:<account>/<uid>` form, one through an alias.
+OCSF_INVENTORY = FIXTURES / "inventory-ocsf.json"
+OCSF_COVERAGE_ARGUMENTS = (
+    "report",
+    "vdt",
+    *(
+        str(FIXTURES / name)
+        for name in ("prowler-aws.ocsf.json", "prowler-azure.ocsf.json", "prowler-gcp.ocsf.json")
+    ),
+    "--class",
+    "C",
+    "--package-uri",
+    "https://example.test/cpo",
+    "--calendar-tz",
+    "UTC",
+    "--as-of",
+    "2025-12-11T12:00:00Z",
+    "--from",
+    "2025-12-01T00:00:00Z",
+    "--to",
+    "2025-12-31T23:59:59Z",
+    "--inventory",
+    str(OCSF_INVENTORY),
 )
 
 
@@ -1353,14 +1379,15 @@ class RecordFailedImportsTests(unittest.TestCase):
                 )
 
     def test_every_report_golden_recompiles_byte_identical_with_the_flag(self) -> None:
-        # The SARIF, HDF and CycloneDX goldens are compiled through the library, as their own
-        # tests do.
+        # The SARIF, HDF, CycloneDX and OCSF goldens are compiled through the library, as their
+        # own tests do.
         runs = {
             **{f"{command}-fixtures": argv for command, argv in self.COMMANDS},
             **{f"{kind}-kev": kev_argv(kind) for kind in KevReportCommandTests.KINDS},
             "vdt-coverage": COVERAGE_ARGUMENTS,
             "vdt-coverage-timed": timed_argv(),
             "vdt-cyclonedx-coverage": CYCLONEDX_COVERAGE_ARGUMENTS,
+            "vdt-ocsf-coverage": OCSF_COVERAGE_ARGUMENTS,
             "vdt-changes": CHANGES_ARGUMENTS,
             "vdt-changes-timed": timed_changes_argv(),
             "vdt-recurrence-warning": RECURRENCE_ARGUMENTS,
@@ -1373,6 +1400,8 @@ class RecordFailedImportsTests(unittest.TestCase):
             "vdt-hdf": compile_hdf_golden(record_failed_imports=True),
             "vdt-cyclonedx": compile_cyclonedx_golden(record_failed_imports=True),
             "historical-cyclonedx": compile_cyclonedx_historical_golden(record_failed_imports=True),
+            "vdt-ocsf": compile_ocsf_golden(record_failed_imports=True),
+            "historical-ocsf": compile_ocsf_historical_golden(record_failed_imports=True),
         }
         reports = {
             path.stem
@@ -2685,6 +2714,131 @@ class PersistedCycloneDxRoundTripTests(PersistedStoreTestCase):
             [item["providerTrackingId"] for item in document["vulnerabilities"]],
             [failure["trackingId"]],
         )
+
+
+class PersistedOcsfRoundTripTests(PersistedStoreTestCase):
+    """Prowler OCSF files ingested into a store report exactly as they report statelessly.
+
+    The AWS, Azure and GCP read fixtures each carry Prowler's integer `time`, so neither path
+    needs a detection attestation. The persisted reports are the `vdt-ocsf` and
+    `historical-ocsf` goldens byte for byte (ADR 0008 Decision 5).
+    """
+
+    ARTIFACTS = tuple(
+        FIXTURES / name
+        for name in ("prowler-aws.ocsf.json", "prowler-azure.ocsf.json", "prowler-gcp.ocsf.json")
+    )
+    INGESTED_AT = "2025-12-11T06:00:00Z"
+    OPTIONS = (
+        "--class",
+        "C",
+        "--package-uri",
+        "https://example.test/cpo",
+        "--calendar-tz",
+        "UTC",
+        "--as-of",
+        "2025-12-11T12:00:00Z",
+    )
+    PERIOD = ("--from", "2025-12-01T00:00:00Z", "--to", "2025-12-31T23:59:59Z")
+    DIAGNOSTICS = (
+        "warning: results_suppressed: ",
+        "warning: resource_identity_fallback: ",
+        "info: results_collapsed: ",
+    )
+
+    def ingest_files(self, artifacts: Sequence[Path] = ARTIFACTS) -> tuple[str, str]:
+        return self.succeeds(
+            [
+                "ingest",
+                *(str(path) for path in artifacts),
+                "--db",
+                str(self.database),
+                "--as-of",
+                self.INGESTED_AT,
+                "--actor",
+                "golden",
+            ]
+        )
+
+    def report(self, kind: str, source: Sequence[str], stem: str) -> tuple[Path, Path, str]:
+        json_path = self.workspace / f"{stem}.json"
+        markdown_path = self.workspace / f"{stem}.md"
+        period = self.PERIOD if kind == "vdt" else ()
+        _, err = self.succeeds(
+            [
+                "report",
+                kind,
+                *source,
+                *self.OPTIONS,
+                *period,
+                "-o",
+                str(json_path),
+                "--markdown",
+                str(markdown_path),
+            ]
+        )
+        return json_path, markdown_path, err
+
+    def test_ingest_correlate_and_report_match_the_stateless_goldens(self) -> None:
+        out, err = self.ingest_files()
+
+        self.assertEqual(
+            out,
+            "prowler-aws.ocsf.json: recorded 5 observation(s)\n"
+            "prowler-azure.ocsf.json: recorded 4 observation(s)\n"
+            "prowler-gcp.ocsf.json: recorded 3 observation(s)\n",
+        )
+        for line in self.DIAGNOSTICS:
+            self.assertIn(line, err)
+        self.assertNotIn("error:", err)
+        self.correlate()
+
+        for kind in ("vdt", "historical"):
+            with self.subTest(kind=kind):
+                persisted = self.report(kind, ["--db", str(self.database)], f"{kind}-persisted")
+                stateless = self.report(
+                    kind, [str(path) for path in self.ARTIFACTS], f"{kind}-stateless"
+                )
+                golden = f"{kind}-ocsf"
+                for rendering in (0, 1):
+                    self.assertEqual(
+                        persisted[rendering].read_bytes(), stateless[rendering].read_bytes()
+                    )
+                self.assertEqual(
+                    persisted[0].read_bytes(), (GOLDEN / f"{golden}.json").read_bytes()
+                )
+                self.assertEqual(persisted[1].read_bytes(), (GOLDEN / f"{golden}.md").read_bytes())
+                for line in self.DIAGNOSTICS:
+                    self.assertIn(line, stateless[2])
+
+    def test_reversed_ingest_order_reports_the_same_bytes(self) -> None:
+        self.ingest_files(tuple(reversed(self.ARTIFACTS)))
+        self.correlate()
+
+        for kind in ("vdt", "historical"):
+            with self.subTest(kind=kind):
+                json_path, markdown_path, _ = self.report(kind, ["--db", str(self.database)], kind)
+
+                self.assertEqual(
+                    json_path.read_bytes(), (GOLDEN / f"{kind}-ocsf.json").read_bytes()
+                )
+                self.assertEqual(
+                    markdown_path.read_bytes(), (GOLDEN / f"{kind}-ocsf.md").read_bytes()
+                )
+
+    def test_the_persisted_reports_validate_against_the_official_schemas(self) -> None:
+        self.ingest_files()
+        self.correlate()
+        schemas = (("vdt", "vulnerability-detail"), ("historical", "historical-activity"))
+        for kind, schema in schemas:
+            with self.subTest(kind=kind):
+                json_path, _, _ = self.report(kind, ["--db", str(self.database)], kind)
+
+                code, out, err = run(["validate", str(json_path), "--schema", schema])
+
+                self.assertEqual(code, 0)
+                self.assertEqual(err, "")
+                self.assertTrue(out.startswith("valid: https://fedramp.gov/schemas/"))
 
 
 class PersistedAcceptedSequenceTests(PersistedStoreTestCase):
@@ -7405,7 +7559,7 @@ class HelpTextTests(unittest.TestCase):
     def test_both_artifact_arguments_name_every_accepted_format(self) -> None:
         # ARF has been ingested since Phase 0 and the help text never said so, so an
         # operator holding one had no way to know the command would read it. SARIF joined
-        # the list with ADR 0011 and HDF with ADR 0013.
+        # the list with ADR 0011, HDF with ADR 0013, and Prowler OCSF with ADR 0021.
         for argv in (
             ["ingest"],
             ["report", "vdt"],
@@ -7419,7 +7573,10 @@ class HelpTextTests(unittest.TestCase):
                 self.assertIn("SARIF", text)
                 self.assertIn("HDF", text)
                 self.assertIn("CycloneDX", text)
-                self.assertIn("CKLB, CKL, XCCDF, ARF, SARIF, HDF, or CycloneDX file", text)
+                self.assertIn("OCSF", text)
+                self.assertIn(
+                    "CKLB, CKL, XCCDF, ARF, SARIF, HDF, CycloneDX, or Prowler OCSF file", text
+                )
 
     def test_the_report_listing_names_every_command_with_its_rule(self) -> None:
         text = unwrapped_help_text(["report"])

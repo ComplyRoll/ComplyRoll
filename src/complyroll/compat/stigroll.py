@@ -14,6 +14,7 @@ from pathlib import Path
 from complyroll.adapters import (
     CycloneDxAdapter,
     HdfAdapter,
+    ProwlerOcsfAdapter,
     SarifAdapter,
     ingest_stig_artifact,
     load_cci_control_map,
@@ -324,6 +325,9 @@ def main(argv: list[str] | None = None) -> int:
             # A BOM lists components, not checklist rows, and a bare bom.json would otherwise
             # be told it has no 'stigs' key (ADR 0016).
             kind = "a CycloneDX BOM"
+        if result.artifact is not None and result.artifact.parser_name == ProwlerOcsfAdapter.name:
+            # A Prowler findings file holds cloud posture checks, not checklist rows (ADR 0021).
+            kind = "a Prowler OCSF findings file"
         if kind:
             # One that failed to parse says why, as a checklist does, and is never named as
             # the log or document it could not be read as.

@@ -146,7 +146,8 @@ recorded as evidence and never sets PAIN. HDF observations (ADR 0013), from InSp
 `saf convert` conversion, enter it the same way. An InSpec waiver never accepts risk in
 ComplyRoll: it is recorded as metadata and never changes the control's disposition, which the
 results decide unless impact 0 reads not applicable first, and acceptance remains an operator's
-evaluation. An InSpec impact or severity tag is evidence too, and never sets PAIN.
+evaluation. An InSpec impact or severity tag is evidence too, and never sets PAIN. Prowler OCSF
+observations (ADR 0021) enter it the same way, as cloud posture evidence (below).
 
 Failures in the detection or response process are `VDR-CSO-FAV`, "Failures Are
 Vulnerabilities": "Providers MUST treat problems or failures with their vulnerability detection
@@ -393,6 +394,36 @@ evaluate`; none of it is stated by the dataset, and ComplyRoll applies none of i
 
 </details>
 
+## Cloud posture evidence
+
+A Prowler OCSF findings file is read as cloud posture evidence (ADR 0021). The dataset's
+definition of a vulnerability (`FRD-VUL`) "includes gaps in Rev5 Controls and 20x Key Security
+Indicators, software vulnerabilities, misconfigurations, exposures, weak credentials, insecure
+services", and `VDR-CSO-DET` names "automated control testing" among the detection techniques
+and warns that detection "is NOT limited to traditional vulnerability scanning or testing". So a
+Prowler FAIL is an OPEN observation of a weakness on one `cloud` resource, and its case runs the
+same evaluation and response clocks from the run's `time` as any other. A muted FAIL stays OPEN:
+a mute set in Prowler is the tool's state, and acceptance is the provider's evaluation. Prowler's
+`severity_id` is evidence and never sets PAIN.
+
+A PASS says one check found one resource in the state that check looks for, at the run's start.
+It is not proof of a KSI, not proof of a Rev5 control, and not proof that the resource is free of
+weaknesses, and Prowler's own control mappings are not read. A MANUAL result is NOT_REVIEWED.
+Coverage reads a FAIL or a PASS with a usable time by the cutoff as verifying the clocks of a
+machine-based entry, and a MANUAL or UNKNOWN one with such a time as examining the resource
+without verifying it, under the same rule as SARIF and HDF evidence. Untimed evidence, whatever
+its result, neither verifies nor examines and is listed separately. Two exceptions hold: evidence
+dated after a resource's decommissioning is listed separately and sets no clock, and evidence for
+a resource with no inventory entry, dated by the cutoff or untimed, is only counted in the
+unregistered list. The absence of a record proves nothing: a Prowler file is a lower bound on what
+ran, and a resource it does not name was not shown to be clean.
+
+A case is one check on one provider across every account, so its evaluation cannot differ per
+account or per resource, and a FAIL after a recorded remediation reads as a recurrence. Prowler
+reports a service that is not set up on an id it composes, so the FAIL and the PASS after the
+service is enabled can sit on different resources. Only AWS, Azure, and GCP runs are read;
+Kubernetes, IaC, container image, and other providers are refused.
+
 ## Class C operational mapping
 
 These values describe the current rules for planning and tests. Application code must select them
@@ -546,6 +577,8 @@ can publish them with authorization, logging, redaction, and availability contro
   violation. The same holds for a change detection gap case, whose window the provider stated.
 - Do not read an SBOM as a detection, an empty vulnerability list as a clean scan, or a
   supplier's VEX statement as the provider's disposition.
+- Do not read a Prowler PASS as proof of a KSI or as proof a resource is free of weaknesses, a
+  Prowler mute as an accepted risk, or a resource missing from a Prowler file as a clean one.
 - Do not read a remediation recurrence as ComplyRoll reopening the case, or a lapsed attestation
   as a weakness. The first records that a remediation the operator recorded did not hold, and the
   case keeps its disposition until the operator re-evaluates it; the second records that a case

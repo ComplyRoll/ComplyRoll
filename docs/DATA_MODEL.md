@@ -988,8 +988,11 @@ a directly built one holds the reader's rules:
 An alias is a `ResourceRef`, the type an observation's resource already uses, so an alias names
 exactly what an observation can carry. Observations carry `host` for the STIG sources and
 `image`, `file`, `logical`, or `scan` for SARIF (ADR 0011); `target` or `scan` for HDF (ADR
-0013); `image`, `scan`, or `package` for CycloneDX (ADR 0016); `artifact`, with
-`sha256:<digest>` of the failed artifact as the id, for a detection process failure (ADR 0014).
+0013); `image`, `scan`, or `package` for CycloneDX (ADR 0016); `cloud`, with an
+`acct:<provider>:<account>/<uid>` or `acct-name:<provider>:<account>/<region>/<type>/<name>` id,
+for Prowler OCSF (ADR 0021);
+`artifact`, with `sha256:<digest>` of the failed artifact as the id, for a detection process
+failure (ADR 0014).
 The vocabulary stays open, so an entry may name a type no adapter emits yet, and no observation
 matches it until one does. The one exception is `package`: a package is a component of the image
 or host that carries it, so the inventory refuses it on an entry and on an alias, and the coverage
@@ -1010,7 +1013,7 @@ Planned fields not carried yet: `service_id` (cloud service or component members
 | `fingerprint` | Stable deduplication key |
 | `source_tool` | Scanner, activity, or validation source |
 | `source_record_id` | Rule, CVE, check, ticket, or upstream identifier |
-| `source_type` | STIG, XCCDF, SARIF, HDF, CycloneDX (`cyclonedx`), process health, etc. |
+| `source_type` | STIG, XCCDF, SARIF, HDF, CycloneDX (`cyclonedx`), OCSF (`ocsf`), process health, etc. |
 | `resource` | Affected information resource |
 | `observed_at` | When the condition was observed |
 | `ingested_at` | When ComplyRoll received it |
@@ -1102,6 +1105,38 @@ version `unaffected` (ADR 0016 Decision 9). Coverage reads only this observation
 document, and only a PASS one verifies. Versions, purls as written, bom-refs, the subject's tag and
 digest, and any embedded VEX analysis are recorded as metadata and are never identity, so an
 upgraded package keeps its resource and its case.
+
+</details>
+
+<details>
+<summary>How a Prowler OCSF observation takes its identity and locates a cloud resource</summary>
+
+A Prowler OCSF observation (ADR 0021) takes its identity from the literal source type `ocsf`, the
+source tool `prowler`, the check id from `metadata.event_code` as `source_record_id`, the context
+key `prowler|<provider>` (`aws`, `azure`, or `gcp`), a resource, and the artifact digest, through
+the same nine-input recipe. A finding is located on a `cloud` resource whose id is
+`acct:<provider>:<account>/<uid>`, for example
+`acct:aws:111122223333/arn:aws:s3:::logs.example.test`. The account is `cloud.account.uid` with
+`%` written as `%25` and then `/` as `%2F`, so the account `sandbox/dev%test` reads
+`acct:azure:sandbox%2Fdev%25test/AppInsights`; the uid follows with no escape, so an Azure id that
+starts with `/` reads `acct:azure:<subscription>//subscriptions/...`. Surrounding whitespace is
+stripped from the account, region, type, uid, and name before the id is built. A record whose uid
+is blank, absent, or not text falls back to
+`acct-name:<provider>:<account>/<region>/<type>/<name>`, the region (`resources[0].region`) and the
+resource type each escaped as the account is (an empty
+segment when blank, absent, or not text) and then the resource name. The region keeps same-named
+resources in two regions apart; a resource whose region is reported inconsistently across records
+or runs gets two ids. The records of one check on one resource fold into one observation, and record
+order never reaches the folded content or the resource id; the artifact digest, and so the
+observation id, is of the file's bytes, so a reordered file mints new observation ids on the same
+resource. The provider, account, region, resource name and type, service, partition, Prowler's
+own finding uid, the OCSF and Prowler versions, the status code, the muted flag, the time
+re-encoded from the file, `time_dt`, the unit read, and the fold count are recorded as metadata,
+and only the provider, account, uid, and under the fallback the region, type, and name reach the
+resource id, so under the uid form a changed region, resource name, or type keeps the resource
+id, and the resource stays one member of its case. Coverage reads these observations under ADR 0015
+Decision 7; an inventory entry matches only by type `cloud` and the observation's resource id,
+in either form, or through an alias that names them.
 
 </details>
 

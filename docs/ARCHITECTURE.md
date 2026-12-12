@@ -27,7 +27,9 @@ becomes one observation per located resource, and the producer's own fingerprint
 recorded as metadata, never trusted as identity (ADR 0011). A CycloneDX vulnerability becomes
 one observation per affected package, on a `package` resource whose id joins the subject's
 lineage to a version-free package key, and each document adds one observation of its subject
-that says whether it shows a match ran (ADR 0016).
+that says whether it shows a match ran (ADR 0016). A Prowler OCSF Detection Finding becomes one
+observation per check per resource, on a `cloud` resource whose id is scoped by the cloud
+account, and a case is one check on one provider (ADR 0021).
 
 Initial adapters:
 
@@ -37,12 +39,13 @@ Initial adapters:
 - SARIF 2.1.0 (Trivy, Grype, Semgrep, CodeQL, Checkov, any conforming producer)
 - InSpec HDF (exec-json), native and `saf convert` output
 - CycloneDX 1.4 to 1.7 JSON (Syft, Grype, Trivy, any conforming producer)
+- Prowler OCSF Detection Finding JSON, 4.5.0 and later, AWS, Azure, and GCP runs only
 - CCI mapping
 
 Planned adapters:
 
 - SPDX
-- Cloud, container, and CSPM sources
+- Other cloud, container, and CSPM sources, Kubernetes among them
 - KSI validation runs
 
 <details>

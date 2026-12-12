@@ -47,9 +47,11 @@ COMPILED_GOLDENS = (
     (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-sarif.json"),
     (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-hdf.json"),
     (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-cyclonedx.json"),
+    (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-ocsf.json"),
     (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-coverage.json"),
     (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-coverage-timed.json"),
     (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-cyclonedx-coverage.json"),
+    (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-ocsf-coverage.json"),
     (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-changes.json"),
     (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-changes-replay.json"),
     (ReportSchema.VULNERABILITY_DETAIL, TEST_ROOT / "golden" / "vdt-changes-timed.json"),
@@ -70,6 +72,7 @@ COMPILED_GOLDENS = (
         TEST_ROOT / "golden" / "historical-planned-response.json",
     ),
     (ReportSchema.HISTORICAL_ACTIVITY, TEST_ROOT / "golden" / "historical-cyclonedx.json"),
+    (ReportSchema.HISTORICAL_ACTIVITY, TEST_ROOT / "golden" / "historical-ocsf.json"),
     (ReportSchema.HISTORICAL_ACTIVITY, TEST_ROOT / "golden" / "historical-fixtures.json"),
 )
 SCHEMA_COMMIT = "8fe79fa5bb1b3ac6d5d5f636f4032cc5c56ea59c"
@@ -553,6 +556,7 @@ class CompiledGoldenValidationTests(unittest.TestCase):
                 "vdt-coverage-timed.json",
                 "vdt-coverage.json",
                 "vdt-cyclonedx-coverage.json",
+                "vdt-ocsf-coverage.json",
             },
         )
         self.assertLessEqual(with_coverage, {name for _, name, _ in self.goldens})

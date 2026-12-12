@@ -13,7 +13,7 @@ This page names `--db`'s argument `STORE` and an instant `T`, such as `2026-10-0
 
 | Surface | What it does |
 |---|---|
-| CKLB, CKL, XCCDF, ARF, SARIF, HDF, and CycloneDX files | Become immutable observations with the artifact digest, parser identity, and timestamps |
+| CKLB, CKL, XCCDF, ARF, SARIF, HDF, CycloneDX, and Prowler OCSF files | Become immutable observations with the artifact digest, parser identity, and timestamps |
 | `complyroll report vdt\|avi\|historical` | Compiles the Vulnerability Detail, Accepted Vulnerability Information, or Historical VER Activity report, with a Markdown twin rendered from the same records |
 | `complyroll validate REPORT --schema KIND` | Validates a report offline against the pinned official schema, with a JSON Pointer for each failure |
 | `--kev FILE` | Matches each record's CVE identifiers to a CISA KEV catalog the operator supplies and carries its due date as the `VDR-TFR-KEV` clock, without fetching anything |
@@ -39,6 +39,9 @@ This page names `--db`'s argument `STORE` and an instant `T`, such as `2026-10-0
 - A CycloneDX SBOM with no vulnerability records, or an empty list, ingests as a NOT_REVIEWED
   observation of its subject. An inventory is not a detection, and a standalone VEX document is
   refused.
+- A Prowler PASS says one check found one cloud resource as the check wants it, at the run's
+  start. It is not proof the resource is free of weaknesses, and a resource missing from a
+  Prowler file was not shown to be clean.
 - A current reporting clock measures the delivery the operator declares, not the report's content
   or who received it. A provider that passes no reporting log is not measured.
 - A response gap is a record about the response process: a remediation a later scan contradicts,
@@ -50,13 +53,13 @@ This page names `--db`'s argument `STORE` and an instant `T`, such as `2026-10-0
 
 | Command | What it does |
 |---|---|
-| `complyroll report vdt ARTIFACT... --class C --package-uri URI --from T --to T [--evaluations FILE] [--kev FILE] [--inventory FILE] [--changes FILE] [--reporting FILE] [--detected-at T] [--record-failed-imports] [--record-coverage-gaps] [--record-change-gaps] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Compiles CKLB, CKL, XCCDF, ARF, SARIF, HDF, and CycloneDX JSON files into an official-format Vulnerability Detail Report (`VER-RPT-VDT`): open findings grouped into vulnerabilities with stable tracking ids, class-aware deadlines with rule ids and force, overdue flags with explanations, and a Markdown twin rendered from the same records. With `--kev`, a CISA Known Exploited Vulnerabilities catalog the operator supplies, each record also carries the KEV clock `VDR-TFR-KEV` sets from that catalog's due dates. With `--inventory`, an information resource inventory the operator supplies, every report also carries the coverage evidence described under Coverage against an inventory below. With `--changes`, which needs `--inventory`, a change file the operator supplies, every report also carries the detection status of each declared change described under Declared changes below. With `--record-failed-imports`, an artifact that cannot be parsed or holds no usable content no longer stops the run: it, and any log that reports a failed scanner invocation, becomes a system observation and a vulnerability of its own (`VDR-CSO-FAV`, ADR 0014), and the command writes the report and exits 3. A file that cannot be read, an unsupported or rejected format, a duplicate observation identity, a partial reading, or an unclassified error code still stops the run (ADR 0014 Decision 2). With `--record-coverage-gaps`, which needs `--inventory`, each coverage window that closed with no verification becomes a system observation and a vulnerability too (`VDR-CSO-FAV`, ADR 0015), and the command writes the report and exits 3; Coverage against an inventory below has the details. With `--record-change-gaps`, which needs `--changes`, each change window that closed with no verification becomes a system observation too, and the windows of one change one vulnerability (`VDR-CSO-FAV`, ADR 0018), and the command writes the report and exits 3; Change gaps as cases below has the details. A SARIF run that reports no results under a successful invocation is not a failure: it imports as one PASS observation of the scope it names, with or without the flag, and is never proof that the scope is free of vulnerabilities (ADR 0015). CycloneDX documents below says what each kind of SBOM yields and which ones stop the run. Validated against the bundled official schema before anything is written |
+| `complyroll report vdt ARTIFACT... --class C --package-uri URI --from T --to T [--evaluations FILE] [--kev FILE] [--inventory FILE] [--changes FILE] [--reporting FILE] [--detected-at T] [--record-failed-imports] [--record-coverage-gaps] [--record-change-gaps] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Compiles CKLB, CKL, XCCDF, ARF, SARIF, HDF, CycloneDX JSON, and Prowler OCSF files into an official-format Vulnerability Detail Report (`VER-RPT-VDT`): open findings grouped into vulnerabilities with stable tracking ids, class-aware deadlines with rule ids and force, overdue flags with explanations, and a Markdown twin rendered from the same records. With `--kev`, a CISA Known Exploited Vulnerabilities catalog the operator supplies, each record also carries the KEV clock `VDR-TFR-KEV` sets from that catalog's due dates. With `--inventory`, an information resource inventory the operator supplies, every report also carries the coverage evidence described under Coverage against an inventory below. With `--changes`, which needs `--inventory`, a change file the operator supplies, every report also carries the detection status of each declared change described under Declared changes below. With `--record-failed-imports`, an artifact that cannot be parsed or holds no usable content no longer stops the run: it, and any log that reports a failed scanner invocation, becomes a system observation and a vulnerability of its own (`VDR-CSO-FAV`, ADR 0014), and the command writes the report and exits 3. A file that cannot be read, an unsupported or rejected format, a duplicate observation identity, a partial reading, or an unclassified error code still stops the run (ADR 0014 Decision 2). With `--record-coverage-gaps`, which needs `--inventory`, each coverage window that closed with no verification becomes a system observation and a vulnerability too (`VDR-CSO-FAV`, ADR 0015), and the command writes the report and exits 3; Coverage against an inventory below has the details. With `--record-change-gaps`, which needs `--changes`, each change window that closed with no verification becomes a system observation too, and the windows of one change one vulnerability (`VDR-CSO-FAV`, ADR 0018), and the command writes the report and exits 3; Change gaps as cases below has the details. A SARIF run that reports no results under a successful invocation is not a failure: it imports as one PASS observation of the scope it names, with or without the flag, and is never proof that the scope is free of vulnerabilities (ADR 0015). CycloneDX documents below says what each kind of SBOM yields and which ones stop the run, and Prowler OCSF files below says what a Prowler file yields and which ones stop it. Validated against the bundled official schema before anything is written |
 | `complyroll report avi ARTIFACT... --class C --package-uri URI --from T --to T [--evaluations FILE] [--kev FILE] [--inventory FILE] [--changes FILE] [--reporting FILE] [--detected-at T] [--record-failed-imports] [--record-coverage-gaps] [--record-change-gaps] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Compiles the same artifacts into an official-format Accepted Vulnerability Information report (`VER-RPT-AVI`): every accepted vulnerability with recorded activity in the report period, each with the acceptance rationale the official item requires, and a count of the records that are not accepted, which the detail report reports or excludes by the same period. The detail report's "Accepted, reported under VER-RPT-AVI" row counts exactly the records this report carries for the period. An accepted record whose evaluation carries no rationale stops the compile |
 | `complyroll report historical ARTIFACT... --class C --package-uri URI [--evaluations FILE] [--kev FILE] [--inventory FILE] [--changes FILE] [--reporting FILE] [--detected-at T] [--record-failed-imports] [--record-coverage-gaps] [--record-change-gaps] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Compiles a Historical VER Activity snapshot (`VER-TFR-MRH`) as of `--as-of`, with no report period: every non-accepted vulnerability, disposed ones included, under `activeVulnerabilities` and every accepted one under `acceptedVulnerabilities`, each in its current state |
 | `complyroll changes pending ARTIFACT... --changes FILE --inventory FILE --class C --as-of T [--calendar-tz NAME] [--kev FILE] [--record-failed-imports] [-o FILE]` | Writes a `complyroll.detection-request` JSON document: the resources a declared change still waits on, for the pipeline that owns the scanner. It exits 0 whether or not anything is waiting, and `summary.pending` is the count (ADR 0018); Declared changes below has the details |
 | `complyroll changes pending --db STORE --inventory FILE --class C --as-of T [--calendar-tz NAME] [--kev FILE] [-o FILE]` | Writes the same request from the changes and the evidence a store holds. It refuses artifacts, `--changes`, and `--record-failed-imports`, and writes an empty request when the store recorded no change (ADR 0018) |
 | `complyroll changes record --db STORE --changes FILE [--as-of T] [--actor NAME]` | Appends each change the store lacks as a `change.recorded` event on a stream of its own, in one transaction, marking the store schema 5. A change already recorded is left alone; the same id with a different value is refused as `change_conflict` and nothing is written (ADR 0018). Exits 0 or 1 |
-| `complyroll ingest ARTIFACT... --db STORE [--as-of T] [--record-failed-imports] [--actor NAME]` | Records each artifact and its observations as typed events (`artifact.ingested`, `observation.recorded`) in an append-only SQLite store, validated against published contracts before they are written. Re-running over the same bytes appends nothing. With `--record-failed-imports`, each detection process failure is recorded on its own stream as a `failure.recorded` event and a system observation, and the run exits 3, while the readings ADR 0014 Decision 2 keeps fatal still stop it with exit 1 and nothing written, among them a standalone CycloneDX VEX document, a malformed CycloneDX inventory, and a malformed empty BOM, so one such file stops the whole glob; a failure another failure stream already holds is recorded as a hold on it, as a `failure.held` event; a failure whose bytes the store already holds an outranking reading of is refused with `failure_read_elsewhere`, and the run exits 1 with nothing appended (ADR 0014 Decision 13); a second identity under a tracking id the store or the run already holds is refused with `tracking_id_held`, with or without the flag, and the run exits 1 with nothing appended and, at a path with nothing behind it, no store published; an id the store already holds under two identities is closed, so a run bringing either side is refused the same way, a rerun included; a live pair, two current groups, is named by verify and refused by every report, and `cases correlate` says `store_conflict` when both groups meet in one correlate, and exits 0 and links the later side onto the first's case when the first was already correlated; every report and `cases correlate` name no collision in a latent pair, with at most one side current, and verify warns `tracking_id_latent_pair` and exits 0 on one when the store has no fault (ADR 0008 amendment 2026-11-04); and because that check reads the whole log, a log the read path refuses stops the run as `store_integrity` with nothing appended (ADR 0008 amendment 2026-11-03, second); a store that records a failure is marked schema 2, or 3 once it records a hold, which an earlier build's `ingest`, `cases`, and `report --db` refuse to open |
+| `complyroll ingest ARTIFACT... --db STORE [--as-of T] [--record-failed-imports] [--actor NAME]` | Records each artifact and its observations as typed events (`artifact.ingested`, `observation.recorded`) in an append-only SQLite store, validated against published contracts before they are written. Re-running over the same bytes appends nothing. With `--record-failed-imports`, each detection process failure is recorded on its own stream as a `failure.recorded` event and a system observation, and the run exits 3, while the readings ADR 0014 Decision 2 keeps fatal still stop it with exit 1 and nothing written, among them a standalone CycloneDX VEX document, a malformed CycloneDX inventory, a malformed empty BOM, a Prowler file refused as a format, and a Prowler file withheld for a bad record beside good ones, so one such file stops the whole glob; a failure another failure stream already holds is recorded as a hold on it, as a `failure.held` event; a failure whose bytes the store already holds an outranking reading of is refused with `failure_read_elsewhere`, and the run exits 1 with nothing appended (ADR 0014 Decision 13); a second identity under a tracking id the store or the run already holds is refused with `tracking_id_held`, with or without the flag, and the run exits 1 with nothing appended and, at a path with nothing behind it, no store published; an id the store already holds under two identities is closed, so a run bringing either side is refused the same way, a rerun included; a live pair, two current groups, is named by verify and refused by every report, and `cases correlate` says `store_conflict` when both groups meet in one correlate, and exits 0 and links the later side onto the first's case when the first was already correlated; every report and `cases correlate` name no collision in a latent pair, with at most one side current, and verify warns `tracking_id_latent_pair` and exits 0 on one when the store has no fault (ADR 0008 amendment 2026-11-04); and because that check reads the whole log, a log the read path refuses stops the run as `store_integrity` with nothing appended (ADR 0008 amendment 2026-11-03, second); a store that records a failure is marked schema 2, or 3 once it records a hold, which an earlier build's `ingest`, `cases`, and `report --db` refuse to open; a store that recorded a Prowler content failure under `check_id_missing` or `invalid_finding` fails `store verify` on a build from before the Prowler adapter, as a store holding the CycloneDX codes does on a build from before them, with no version marker (ADR 0021) |
 | `complyroll cases correlate\|attest-detection\|evaluate\|coverage\|changes\|response-gaps\|list\|history --db STORE` | Opens one case per vulnerability, records attested detection times and operator evaluations as events, lists cases, and prints one case's full history. A changed evaluation appends a second `case.evaluated` event; the earlier one stays readable. `cases correlate` folds each existing case stream it may extend before it appends anything, and refuses a store where one does not fold with the error `report vdt --db` prints, appending nothing. `cases coverage` records each coverage window the store's evidence closed with no verification as a system observation on a stream of its own, marks the store schema 4, and exits 3 when it recorded one (ADR 0015). `cases changes` does the same for each change window the store's recorded changes and evidence closed with no verification, marks the store schema 6, and exits 3 when it recorded one (ADR 0018). `cases response-gaps` records each remediation a later open observation contradicts, each case whose detection time was not attested within its `VER-TFR-EVU` window, each planned reduction not recorded by its planned time, and with `--reporting FILE` each reporting cycle that fell due with no delivery declared, marks the store schema 7, 8 once it records a lapsed planned response, or 9 once it records a lapsed reporting cycle, and exits 3 when it recorded one (ADR 0019, ADR 0020). `cases list` and `cases history` read only `case/` streams, so they print a case whose observations `store verify` faults; `store verify` is the check of the observations behind a case |
 | `complyroll report vdt --db STORE --class C --package-uri URI --from T --to T [--kev FILE] [--inventory FILE] [--reporting FILE] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Rebuilds the Vulnerability Detail Report from the event log through the same record compiler as the stateless path. The output is byte-identical to the stateless report for the same inputs, and that equality is a test; a store holding detection process failures matches the stateless run with `--record-failed-imports` when each failure was ingested at the report's `--as-of` or carries a scanner clock, no stream of its digest is superseded, no two input names share a digest, and no `ingest` reported `failure_held_by_another_stream` (ADR 0014). A store that recorded coverage gaps matches the stateless run with `--record-coverage-gaps` when `cases coverage` ran with the report's inventory, `--as-of`, class, and calendar zone and no evidence inside a recorded window arrived after it (ADR 0015). A store that recorded changes matches the stateless run with that change file but for the change block's `input` and its Markdown intro line (ADR 0008 amendment 2026-11-12). A store that recorded change gaps matches the stateless run with `--record-change-gaps` under the same carve-out when `cases changes` ran with the report's inventory, `--as-of`, and class and no evidence inside a recorded window arrived after it (ADR 0008 amendment 2026-11-14). A store that recorded a lapsed reporting cycle, given `--reporting`, adds `recorded` and `trackingId` to each reporting window and may add response gap notes, so its reporting block differs from the stateless run's (ADR 0020, section of 2026-11-28) |
 | `complyroll report avi --db STORE --class C --package-uri URI --from T --to T [--kev FILE] [--inventory FILE] [--reporting FILE] [--as-of T] [--calendar-tz NAME] [-o FILE] [--markdown FILE]` | Rebuilds the Accepted Vulnerability Information report from the same event log through the same record set. The output is byte-identical to the stateless report for the same inputs, and that equality is a test, including one that records the evaluations at two different instants and proves the recording instant never reaches the report. Detection process failures, coverage gaps, and change gaps carry the same conditions as `report vdt --db` (ADR 0014, ADR 0015, ADR 0018), recorded changes the same carve-out (ADR 0008 amendment 2026-11-12), and a store that recorded a lapsed reporting cycle the same reporting carve-out (ADR 0020) |
@@ -195,6 +198,156 @@ complyroll report vdt --db history.db --class C --package-uri https://example.te
 `ingest` prints `recorded 5 observation(s)` and `recorded 4 observation(s)`, each count including
 the observation of the subject, and both report commands warn `package_identity_weak` because
 one Grype component carries no purl. `cases correlate` creates six cases.
+
+</details>
+
+## Prowler OCSF files
+
+A file named `*.ocsf.json`, in any letter case, is read as a Prowler Detection Finding file
+([ADR 0021](decisions/0021-prowler-ocsf-adapter.md)): the JSON array Prowler 4.5.0 or later
+writes for an AWS, Azure, or GCP run. The name alone decides. A bare `.json` file is never read as
+one, and no other OCSF producer is read.
+
+The records of one check on one resource become one observation, on a `cloud` resource whose id
+is `acct:<provider>:<account>/<uid>`, for example `acct:aws:111122223333/arn:aws:s3:::logs`,
+with the check id as its record id. The account has `%` written as `%25` and then `/` as `%2F`.
+A blank, absent, or non-text uid falls back to
+`acct-name:<provider>:<account>/<region>/<type>/<name>`, with the region from
+`resources[0].region` there so that same-named resources in two regions stay apart; a resource
+whose region is reported inconsistently across records or runs gets two ids.
+`FAIL` is OPEN, `PASS` is PASS, `MANUAL` is NOT_REVIEWED, and any other `status_code` is
+UNKNOWN; the code is read with its surrounding whitespace stripped, so ` FAIL ` is OPEN and
+`fail` is UNKNOWN. Surrounding whitespace, here and for the account, uid, name, region, type, and
+check id, is what Python's `str.strip()` removes: U+001C to U+001F, U+0085, U+00A0, U+2028, and
+U+2029 at either end go with spaces, tabs, and line breaks. A muted finding keeps its own result, so
+a muted FAIL stays open, and a folded observation's `suppressed` is `true` when any folded record
+was muted. A case is one check on one provider, across every account. Detection time is the integer
+`time`, read as seconds below 10^11 and as milliseconds from there up. `time_dt` never sets the
+clock, because on the command line Prowler by default writes it in the host's local time with no
+offset; with `--unix-timestamp` it carries one, and `time` already holds that instant. Metadata
+keeps `time` re-encoded as JSON and `time_dt` as cleaned text, so either can differ from the file's
+spelling. A present `time` that is a string, an integer, a finite float, or a boolean is written
+again as JSON with every character outside printable ASCII escaped, so it always reads back as that
+value (`1.765368e9` is kept as `1765368000.0`, and `true` as `true`), unless that JSON passes 512
+characters, when it is not kept and `truncated` names it. A null, array, or object `time` is not
+kept, nor is a number too large for a float, such as `1e309`. An integer of more digits than
+Python's limit (4,300 by default), anywhere in the file, fails the parse (`artifact_parse_failed`).
+`time_dt`, when it is text that is not empty once cleaned, is kept as that cleaned text, cut like
+any text. The records of one check on one resource keep the worst result and the earliest time among
+the records with that result; when none of them is timed the observation has no clock, even if a
+record with another result is timed. `severity_id` is evidence and never PAIN. The product version
+is recorded as `prowler_version` and takes no part in any check. A Prowler file carries no CVE, so
+`--kev` matches nothing in it. An inventory entry matches a Prowler resource only by type `cloud`
+and the observation's resource id, in either form, or through an alias that names them; a FAIL or
+PASS with a usable `time` by the as-of verifies an entry marked machine-based, and one with no clock
+verifies nothing and is listed as untimed evidence. There are two exceptions: evidence dated after a
+resource's decommissioning is listed separately and sets no clock, and evidence for a resource with
+no inventory entry, dated by the as-of or untimed, is only counted in the unregistered list.
+
+In the affected-resources line, the coverage and change tables, and the evidence lists, the
+Markdown twin escapes every character of a `cloud` id that could open a link, emphasis, a code
+span, an entity, or HTML (the `:*` log group prints `:\*`). A recorded gap case's Description and
+the diagnostic messages name the id in prose, without that escape, so a link in an id stays live
+there; escaping prose is a queued item. A renderer with GFM's extended autolinks may still show a
+`www.` or `https://` run or an email address inside an id as a link; the escape does not stop those.
+The rule follows the type, whatever the source, so an operator inventory or change entry that
+already used type `cloud` sees its ids escaped more than before in those places; its JSON is
+unchanged, and no earlier golden moves.
+
+| File | Result |
+|---|---|
+| First record is a Prowler Compliance Finding, from Prowler's `compliance/` folder | Refused as a format, with a message to pass the findings file |
+| Root is not an array (a newline-delimited file of one record is one object, so it lands here), or the first record is not a Detection Finding from product `Prowler` (a sole non-object, such as `[false]`, among them) | Refused as a format |
+| First record's `cloud.provider` is not exactly `aws`, `azure`, or `gcp` | Refused as a format, naming the provider, as an IaC, image, or LLM record is; a record with no provider, or a null or empty one, gets a fixed message that names none, and a Kubernetes record, which carries no `cloud.provider`, is one of these |
+| First record has no integer `time`, the writer shape of Prowler before 4.5.0 (the version field takes no part in this check) | Refused as a format |
+| A record that breaks the file's shape, beside records that pass | ERROR `invalid_finding`, `check_id_missing`, or `identity_input_invalid`, and every observation is withheld |
+| Truncated or unterminated array, or two or more newline-delimited records | ERROR `artifact_parse_failed` |
+| Empty array, or no record that passes, as when a file's only record has an over-cap id | ERROR `no_observations`, beside the codes of any broken records |
+| More than 500,000 JSON values or 128 levels of nesting, whatever the file holds | ERROR `artifact_parse_failed`, before any record is read, so even a compliance file is not named |
+| More than 50,000 records, counted right after the format rows above and before any record is checked | ERROR `artifact_parse_failed`; a valid first record and 49,999 bare numbers is instead a withheld reading of 49,999 broken records |
+| More than 32 MiB, whatever the file holds | ERROR `artifact_read_failed`, refused unread |
+
+The record rows (a record that breaks the file's shape, and an empty array or no record that
+passes) apply only to a file that passed the format rows: the first record is checked as a record
+only after the format gate, so a sole non-object is a format refusal, never `invalid_finding` or
+`no_observations`. A format refusal and a withheld reading exit 1 with nothing written, with or
+without `--record-failed-imports`, so one such file in an `ingest` or `report` glob stops the
+whole run.
+With the flag, the parse and content rows are recorded as detection process failures
+(`VDR-CSO-FAV`, ADR 0014) and the command exits 3. A file over 32 MiB has no digest and is never
+recorded. The byte and node bounds run before the format rows for every file, so a compliance
+file is refused by name, and any other unread file as a format, only within them; past 500,000
+values it is a recordable parse failure. The node bound is the working ceiling, and the figure to
+plan by is about 2,750 findings: the records of one real Azure lab run average 181 values each. That
+mean comes from one run, so another account's may differ. The fixtures' records are smaller, and
+about 5,500 of that shape fit (5,555 records of 90 values read, 5,556 do not, at 20.0 MB). Prowler's
+`unmapped.compliance` mappings count although they are never read. The 50,000-record bound is a
+backstop. Reading larger files is left for a later pull request (ADR 0021 Decision 9).
+
+The codes a Prowler file can raise beyond the table:
+
+| Code | Level | When |
+|---|---|---|
+| `invalid_status_code` | WARNING | `status_code`, stripped and cleaned, is not `FAIL`, `PASS`, or `MANUAL`; the finding is UNKNOWN |
+| `results_suppressed` | WARNING | the finding is muted in Prowler (`status_id` 3); its disposition is unchanged |
+| `resource_identity_fallback` | WARNING | the resource uid is blank, absent, or not text; the id is `acct-name:<provider>:<account>/<region>/<type>/<name>`, the region (`resources[0].region`) and the type escaped as the account is and each empty when blank, absent, null, or not text |
+| `folded_records_differ` | WARNING | records of one check on one resource name different regions, resource names, or resource types, compared after surrounding whitespace is stripped and before any other cleaning or cut |
+| `results_collapsed` | INFO | a record folded into an observation with its identity; the fold keeps the worst result, the strongest severity and the earliest time among the records with that result (none timed, no clock), and counts the records in `occurrence_count` |
+| `source_timestamp_invalid` | WARNING | a record's `time` is present but is not an integer in the years 1970 to 9000, a null included; the first record's must at least be an integer. An integer over Python's digit limit (4,300 by default) is never decoded, so it fails the parse as `artifact_parse_failed`, recordable, instead |
+| `source_timestamp_missing` | WARNING | an observation has no clock, and the message says one or more observations have no usable time on a record with the kept result, never that the file declares no timestamp; a reportable case left with no source detection clock needs `--detected-at` or `cases attest-detection`, while an untimed PASS opens no case and a case with a timed OPEN member has that member's clock |
+| `evidence_sanitized`, `evidence_truncated` | WARNING | a text was cleaned or cut at the shared caps; a `status_detail` that cleans to nothing is discarded for the check description and raises no warning |
+
+`invalid_finding` covers a record that is not an object, breaks the first record's class,
+product, or provider, has other than exactly one resource object, has no account, or has neither
+resource uid nor name. `check_id_missing` covers a missing, blank, or non-text
+`metadata.event_code`. `identity_input_invalid` covers a check id or resource id over 512
+characters or holding a control, format, or line-separator code point, checked after surrounding
+whitespace is stripped. A lone surrogate never gets that far: the shared reader refuses it at
+parse, as `artifact_parse_failed`. Beside a record that passes, `identity_input_invalid` withholds
+the reading; as a file's only record it comes with `no_observations`, a content failure that
+`--record-failed-imports` records.
+
+<details>
+<summary>Reproducing the Prowler golden reports on both paths, with the counts printed</summary>
+
+The fixtures reproduce `tests/golden/vdt-ocsf.json`, `historical-ocsf.json`,
+`vdt-ocsf-coverage.json`, and their Markdown twins byte for byte on both paths:
+
+```bash
+complyroll report vdt tests/fixtures/prowler-aws.ocsf.json \
+  tests/fixtures/prowler-azure.ocsf.json tests/fixtures/prowler-gcp.ocsf.json \
+  --class C --package-uri https://example.test/cpo --calendar-tz UTC \
+  --as-of 2025-12-11T12:00:00Z --from 2025-12-01T00:00:00Z --to 2025-12-31T23:59:59Z \
+  -o vdt-ocsf.json --markdown vdt-ocsf.md
+
+complyroll report historical tests/fixtures/prowler-aws.ocsf.json \
+  tests/fixtures/prowler-azure.ocsf.json tests/fixtures/prowler-gcp.ocsf.json \
+  --class C --package-uri https://example.test/cpo --calendar-tz UTC \
+  --as-of 2025-12-11T12:00:00Z -o historical-ocsf.json --markdown historical-ocsf.md
+
+complyroll report vdt tests/fixtures/prowler-aws.ocsf.json \
+  tests/fixtures/prowler-azure.ocsf.json tests/fixtures/prowler-gcp.ocsf.json \
+  --class C --package-uri https://example.test/cpo --calendar-tz UTC \
+  --as-of 2025-12-11T12:00:00Z --from 2025-12-01T00:00:00Z --to 2025-12-31T23:59:59Z \
+  --inventory tests/fixtures/inventory-ocsf.json \
+  -o vdt-ocsf-coverage.json --markdown vdt-ocsf-coverage.md
+
+complyroll ingest tests/fixtures/prowler-aws.ocsf.json \
+  tests/fixtures/prowler-azure.ocsf.json tests/fixtures/prowler-gcp.ocsf.json \
+  --db history.db --as-of 2025-12-11T06:00:00Z --actor golden
+complyroll cases correlate --db history.db --actor golden
+complyroll report vdt --db history.db --class C --package-uri https://example.test/cpo \
+  --calendar-tz UTC --as-of 2025-12-11T12:00:00Z \
+  --from 2025-12-01T00:00:00Z --to 2025-12-31T23:59:59Z -o vdt.json --markdown vdt.md
+```
+
+`report historical --db` and `report vdt --db --inventory tests/fixtures/inventory-ocsf.json`
+with the same options reproduce the other two. `ingest` prints `recorded 5 observation(s)`,
+`recorded 4 observation(s)`, and `recorded 3 observation(s)`, and `cases correlate` creates seven
+cases from the eight OPEN observations. `ingest` and every `report` command above, stateless or
+`--db`, warn `results_suppressed` for the muted AWS finding and `resource_identity_fallback` for
+the GCP database with a blank uid, and print INFO `results_collapsed` for the GCP firewall's
+second record. `cases correlate` prints none of them.
 
 </details>
 

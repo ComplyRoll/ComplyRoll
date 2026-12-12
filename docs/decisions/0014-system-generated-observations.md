@@ -1152,3 +1152,22 @@ entry, as Decision 4's metadata is the failure type's alone. `detection_time_mis
 a lapse records that a case had no detection time when its window closed, and the operator remedy
 for the report is still `--detected-at` or `cases attest-detection`. A lapsed planned response,
 which needs `ResponseAction` records, and the recurrence clocks remain with the deliverable.
+
+## Amendment 2026-12-10: the Prowler OCSF content codes
+
+ADR 0021 adds the Prowler OCSF reader and two ERROR codes, and both join `CONTENT_CODES` in
+`adapters/failures.py`, so the list under Decision 1 gains `invalid_finding` (a record that is not
+an object, breaks the first record's class, product, or provider, has other than one resource,
+has no account, or has neither resource uid nor name) and `check_id_missing` (no check id). The
+set also holds `invalid_bom`, `invalid_component`, `invalid_vulnerability`, and
+`vulnerability_id_missing`, which ADR 0016 added without amending that list; the code set is the
+vocabulary, and
+`VocabularyWalkTests` holds every emission site to it. The reader withholds every observation
+once a reading has an ERROR and sets `withheld` when it read at least one, as the SARIF and HDF
+adapters do, so a file with one bad record beside good ones is a `partial_reading` and never
+`content`; a file in which no record passed is `content`. Its first-record refusals (a root that
+is not an array, a Prowler Compliance Finding, a record that is not a Prowler Detection Finding,
+no provider or an unread one, no integer `time`) are `AdapterParseError` raise sites and so
+`format_rejected`, each pinned in `PARSE_ERROR_CASES`. A file over the node bound stays the parse
+class and a file over the byte bound stays `no_digest`, as Decision 1 and the table under
+Decision 2 already say. No golden of this record moved.

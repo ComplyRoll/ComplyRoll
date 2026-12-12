@@ -1,0 +1,77 @@
+[{
+    "message": "AlwaysPullImages admission control plugin is not set in pod kube-apiserver-node-1.",
+    "metadata": {
+        "event_code": "apiserver_always_pull_images_plugin",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.4.0"
+        },
+        "profiles": [
+            "container",
+            "datetime"
+        ],
+        "version": "1.4.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "AlwaysPullImages admission control plugin is not set in pod kube-apiserver-node-1.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [
+            "cluster-security"
+        ],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {}
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765213331,
+        "created_time_dt": "2025-12-08T10:02:11.904117",
+        "desc": "Synthetic: checks the API server's admission plugins.",
+        "product_uid": "prowler",
+        "title": "Ensure that the admission control plugin AlwaysPullImages is set",
+        "types": [],
+        "uid": "prowler-kubernetes-apiserver_always_pull_images_plugin-lab.example.test-namespace: kube-system-kube-apiserver-node-1"
+    },
+    "resources": [
+        {
+            "data": {
+                "details": "",
+                "metadata": {
+                    "name": "kube-apiserver-node-1",
+                    "namespace": "kube-system"
+                }
+            },
+            "group": {
+                "name": "apiserver"
+            },
+            "labels": [],
+            "name": "kube-apiserver-node-1",
+            "namespace": "kube-system",
+            "type": "KubernetesAPIServer",
+            "uid": "0f3b6c2a-8d14-4e7b-9a05-6c1e2d3f4a5b"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "remediation": {
+        "desc": "Synthetic remediation.",
+        "references": []
+    },
+    "risk_details": "Synthetic risk.",
+    "time": 1765213331,
+    "time_dt": "2025-12-08T10:02:11.904117",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+}]

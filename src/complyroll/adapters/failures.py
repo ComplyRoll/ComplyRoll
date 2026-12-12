@@ -72,6 +72,8 @@ CONTENT_CODES = frozenset(
         "invalid_component",
         "invalid_vulnerability",
         "vulnerability_id_missing",
+        "invalid_finding",
+        "check_id_missing",
     }
 )
 CLASS_CODES = PARSE_CODES | CONTENT_CODES

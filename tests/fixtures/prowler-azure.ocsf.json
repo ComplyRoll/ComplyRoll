@@ -1,0 +1,365 @@
+[{
+    "message": "Storage account stexampletest01 does not have TLS version set to 1.2.",
+    "metadata": {
+        "event_code": "storage_ensure_minimum_tls_version_12",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.4.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "6b0f4c2e-91d7-4a3b-8e5f-2c7d9a1b3e40",
+        "version": "1.4.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "Storage account stexampletest01 does not have TLS version set to 1.2.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {
+            "CIS-3.0": [
+                "4.15"
+            ]
+        }
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765269665,
+        "created_time_dt": "2025-12-09T09:41:05.207319",
+        "desc": "Synthetic: checks the minimum TLS version each storage account accepts.",
+        "product_uid": "prowler",
+        "title": "Ensure the Minimum TLS version for storage accounts is set to Version 1.2",
+        "types": [],
+        "uid": "prowler-azure-storage_ensure_minimum_tls_version_12-3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85-eastus-stexampletest01"
+    },
+    "resources": [
+        {
+            "cloud_partition": "AzureCloud",
+            "region": "eastus",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "storage"
+            },
+            "labels": [],
+            "name": "stexampletest01",
+            "type": "AzureStorageAccount",
+            "uid": "/subscriptions/3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85/resourceGroups/rg-web-example-test/providers/Microsoft.Storage/storageAccounts/stexampletest01"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "example-prod",
+            "type": "Azure AD Account",
+            "type_id": 6,
+            "uid": "3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85",
+            "labels": []
+        },
+        "org": {
+            "name": "example.test",
+            "uid": "6b0f4c2e-91d7-4a3b-8e5f-2c7d9a1b3e40"
+        },
+        "provider": "azure",
+        "region": "eastus"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for storage_ensure_minimum_tls_version_12.",
+        "references": [
+            "https://docs.example.test/prowler/storage_ensure_minimum_tls_version_12"
+        ]
+    },
+    "risk_details": "Synthetic risk for storage_ensure_minimum_tls_version_12.",
+    "time": 1765269665,
+    "time_dt": "2025-12-09T09:41:05.207319",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "Keyvault kv-example-test is using RBAC for access control.",
+    "metadata": {
+        "event_code": "keyvault_rbac_enabled",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.4.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "6b0f4c2e-91d7-4a3b-8e5f-2c7d9a1b3e40",
+        "version": "1.4.0"
+    },
+    "severity_id": 4,
+    "severity": "High",
+    "status": "New",
+    "status_code": "PASS",
+    "status_detail": "Keyvault kv-example-test is using RBAC for access control.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {}
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765269665,
+        "created_time_dt": "2025-12-09T09:41:05.207319",
+        "desc": "Synthetic: checks that each key vault uses Azure RBAC for data access.",
+        "product_uid": "prowler",
+        "title": "Enable Role Based Access Control for Azure Key Vault",
+        "types": [],
+        "uid": "prowler-azure-keyvault_rbac_enabled-3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85-eastus-kv-example-test"
+    },
+    "resources": [
+        {
+            "cloud_partition": "AzureCloud",
+            "region": "eastus",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "keyvault"
+            },
+            "labels": [],
+            "name": "kv-example-test",
+            "type": "KeyVault",
+            "uid": "/subscriptions/3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85/resourceGroups/rg-web-example-test/providers/Microsoft.KeyVault/vaults/kv-example-test"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "example-prod",
+            "type": "Azure AD Account",
+            "type_id": 6,
+            "uid": "3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85",
+            "labels": []
+        },
+        "org": {
+            "name": "example.test",
+            "uid": "6b0f4c2e-91d7-4a3b-8e5f-2c7d9a1b3e40"
+        },
+        "provider": "azure",
+        "region": "eastus"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for keyvault_rbac_enabled.",
+        "references": [
+            "https://docs.example.test/prowler/keyvault_rbac_enabled"
+        ]
+    },
+    "risk_details": "Synthetic risk for keyvault_rbac_enabled.",
+    "time": 1765269665,
+    "time_dt": "2025-12-09T09:41:05.207319",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "There are no AppInsight configured in subscription example-prod.",
+    "metadata": {
+        "event_code": "appinsights_ensure_is_configured",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.4.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "6b0f4c2e-91d7-4a3b-8e5f-2c7d9a1b3e40",
+        "version": "1.4.0"
+    },
+    "severity_id": 2,
+    "severity": "Low",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "There are no AppInsight configured in subscription example-prod.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {}
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765269665,
+        "created_time_dt": "2025-12-09T09:41:05.207319",
+        "desc": "Synthetic: checks that the subscription has an Application Insights component.",
+        "product_uid": "prowler",
+        "title": "Ensure Application Insights are Configured.",
+        "types": [],
+        "uid": "prowler-azure-appinsights_ensure_is_configured-3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85-global-AppInsights"
+    },
+    "resources": [
+        {
+            "cloud_partition": "AzureCloud",
+            "region": "global",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "appinsights"
+            },
+            "labels": [],
+            "name": "AppInsights",
+            "type": "Microsoft.Insights/components",
+            "uid": "AppInsights"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "example-prod",
+            "type": "Azure AD Account",
+            "type_id": 6,
+            "uid": "3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85",
+            "labels": []
+        },
+        "org": {
+            "name": "example.test",
+            "uid": "6b0f4c2e-91d7-4a3b-8e5f-2c7d9a1b3e40"
+        },
+        "provider": "azure",
+        "region": "global"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for appinsights_ensure_is_configured.",
+        "references": [
+            "https://docs.example.test/prowler/appinsights_ensure_is_configured"
+        ]
+    },
+    "risk_details": "Synthetic risk for appinsights_ensure_is_configured.",
+    "time": 1765269665,
+    "time_dt": "2025-12-09T09:41:05.207319",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "There are no AppInsight configured in subscription sandbox/dev%test.",
+    "metadata": {
+        "event_code": "appinsights_ensure_is_configured",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.4.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "6b0f4c2e-91d7-4a3b-8e5f-2c7d9a1b3e40",
+        "version": "1.4.0"
+    },
+    "severity_id": 2,
+    "severity": "Low",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "There are no AppInsight configured in subscription sandbox/dev%test.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {}
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765269665,
+        "created_time_dt": "2025-12-09T09:41:05.207319",
+        "desc": "Synthetic: checks that the subscription has an Application Insights component.",
+        "product_uid": "prowler",
+        "title": "Ensure Application Insights are Configured.",
+        "types": [],
+        "uid": "prowler-azure-appinsights_ensure_is_configured-sandbox/dev%test-global-AppInsights"
+    },
+    "resources": [
+        {
+            "cloud_partition": "AzureCloud",
+            "region": "global",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "appinsights"
+            },
+            "labels": [],
+            "name": "AppInsights",
+            "type": "Microsoft.Insights/components",
+            "uid": "AppInsights"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "sandbox/dev%test",
+            "type": "Azure AD Account",
+            "type_id": 6,
+            "uid": "sandbox/dev%test",
+            "labels": []
+        },
+        "org": {
+            "name": "example.test",
+            "uid": "6b0f4c2e-91d7-4a3b-8e5f-2c7d9a1b3e40"
+        },
+        "provider": "azure",
+        "region": "global"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for appinsights_ensure_is_configured.",
+        "references": [
+            "https://docs.example.test/prowler/appinsights_ensure_is_configured"
+        ]
+    },
+    "risk_details": "Synthetic risk for appinsights_ensure_is_configured.",
+    "time": 1765269665,
+    "time_dt": "2025-12-09T09:41:05.207319",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+}]

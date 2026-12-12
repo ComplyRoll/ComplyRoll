@@ -1,0 +1,53 @@
+{
+  "schema": "complyroll.inventory",
+  "schemaVersion": 1,
+  "name": "ocsf-boundary",
+  "resources": [
+    {
+      "resourceType": "cloud",
+      "resourceId": "acct:aws:111122223333/arn:aws:logs:us-east-1:111122223333:log-group:/app/orders.example.test:*",
+      "machineBased": true,
+      "driftLikely": true,
+      "job": "nightly-prowler-aws",
+      "expectedSince": "2025-12-01T00:00:00Z"
+    },
+    {
+      "resourceType": "cloud",
+      "resourceId": "acct:aws:111122223333/arn:aws:s3:::logs.example.test",
+      "machineBased": true,
+      "driftLikely": true,
+      "job": "nightly-prowler-aws",
+      "expectedSince": "2025-12-01T00:00:00Z"
+    },
+    {
+      "resourceType": "cloud",
+      "resourceId": "arn:aws:iam::111122223333:root",
+      "machineBased": true,
+      "driftLikely": false,
+      "job": "nightly-prowler-aws",
+      "expectedSince": "2025-12-01T00:00:00Z",
+      "aliases": [
+        {
+          "resourceType": "cloud",
+          "resourceId": "acct:aws:111122223333/arn:aws:iam::111122223333:root"
+        }
+      ]
+    },
+    {
+      "resourceType": "cloud",
+      "resourceId": "acct:aws:111122223333/arn:aws:s3:::archive.example.test",
+      "machineBased": true,
+      "driftLikely": true,
+      "job": "nightly-prowler-aws",
+      "expectedSince": "2025-12-01T00:00:00Z"
+    },
+    {
+      "resourceType": "cloud",
+      "resourceId": "acct:azure:3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85//subscriptions/3d9e7a10-5c2b-4f8e-a1d6-7b4c0e2f9a85/resourceGroups/rg-web-example-test/providers/Microsoft.Storage/storageAccounts/stexampletest01",
+      "machineBased": true,
+      "driftLikely": true,
+      "job": "nightly-prowler-azure",
+      "expectedSince": "2025-12-01T00:00:00Z"
+    }
+  ]
+}

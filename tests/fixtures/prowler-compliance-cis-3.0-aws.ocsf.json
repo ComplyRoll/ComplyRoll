@@ -1,0 +1,181 @@
+[{
+    "message": "S3 Bucket logs.example.test does not have Server Side Encryption.",
+    "metadata": {
+        "event_code": "s3_bucket_default_encryption",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.54.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "S3 Bucket logs.example.test does not have Server Side Encryption.",
+    "status_id": 1,
+    "unmapped": {
+        "cloud": {
+            "provider": "aws",
+            "region": "us-east-1",
+            "account": {
+                "uid": "111122223333",
+                "name": ""
+            },
+            "org": {
+                "uid": "",
+                "name": ""
+            }
+        }
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765210467,
+        "created_time_dt": "2025-12-08T09:14:27.481205",
+        "desc": "Synthetic requirement description.",
+        "title": "2.1.1",
+        "uid": "prowler-aws-s3_bucket_default_encryption-111122223333-us-east-1-logs.example.test-2.1.1"
+    },
+    "compliance": {
+        "standards": [
+            "CIS-3.0"
+        ],
+        "requirements": [
+            "2.1.1"
+        ],
+        "control": "Synthetic requirement description.",
+        "status_id": 3,
+        "checks": [
+            {
+                "uid": "s3_bucket_default_encryption",
+                "name": "S3 bucket has default server-side encryption enabled",
+                "desc": "Synthetic: checks that each S3 bucket encrypts new objects by default.",
+                "status": "FAIL",
+                "status_id": 3
+            }
+        ]
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "us-east-1",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "s3"
+            },
+            "labels": [],
+            "name": "logs.example.test",
+            "type": "AwsS3Bucket",
+            "uid": "arn:aws:s3:::logs.example.test"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Compliance Finding",
+    "class_uid": 2003,
+    "time": 1765210467,
+    "time_dt": "2025-12-08T09:14:27.481205",
+    "type_uid": 200301,
+    "type_name": "Compliance Finding: Create"
+},{
+    "message": "S3 Bucket logs.example.test does not have Server Side Encryption.",
+    "metadata": {
+        "event_code": "s3_bucket_default_encryption",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.54.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "S3 Bucket logs.example.test does not have Server Side Encryption.",
+    "status_id": 1,
+    "unmapped": {
+        "cloud": {
+            "provider": "aws",
+            "region": "us-east-1",
+            "account": {
+                "uid": "111122223333",
+                "name": ""
+            },
+            "org": {
+                "uid": "",
+                "name": ""
+            }
+        }
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "created_time": 1765210467,
+        "created_time_dt": "2025-12-08T09:14:27.481205",
+        "desc": "Synthetic requirement description.",
+        "title": "2.1.2",
+        "uid": "prowler-aws-s3_bucket_default_encryption-111122223333-us-east-1-logs.example.test-2.1.2"
+    },
+    "compliance": {
+        "standards": [
+            "CIS-3.0"
+        ],
+        "requirements": [
+            "2.1.2"
+        ],
+        "control": "Synthetic requirement description.",
+        "status_id": 3,
+        "checks": [
+            {
+                "uid": "s3_bucket_default_encryption",
+                "name": "S3 bucket has default server-side encryption enabled",
+                "desc": "Synthetic: checks that each S3 bucket encrypts new objects by default.",
+                "status": "FAIL",
+                "status_id": 3
+            }
+        ]
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "us-east-1",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "s3"
+            },
+            "labels": [],
+            "name": "logs.example.test",
+            "type": "AwsS3Bucket",
+            "uid": "arn:aws:s3:::logs.example.test"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Compliance Finding",
+    "class_uid": 2003,
+    "time": 1765210467,
+    "time_dt": "2025-12-08T09:14:27.481205",
+    "type_uid": 200301,
+    "type_name": "Compliance Finding: Create"
+}]

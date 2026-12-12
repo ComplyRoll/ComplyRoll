@@ -253,7 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
         "artifacts",
         nargs="+",
         metavar="ARTIFACT",
-        help="CKLB, CKL, XCCDF, ARF, SARIF, HDF, or CycloneDX file",
+        help="CKLB, CKL, XCCDF, ARF, SARIF, HDF, CycloneDX, or Prowler OCSF file",
     )
     _add_database_option(ingest, "event store to append to, created when it does not exist")
     ingest.add_argument(
@@ -560,7 +560,7 @@ def _add_report_arguments(parser: argparse.ArgumentParser, *, period: bool) -> N
         "artifacts",
         nargs="*",
         metavar="ARTIFACT",
-        help="CKLB, CKL, XCCDF, ARF, SARIF, HDF, or CycloneDX file",
+        help="CKLB, CKL, XCCDF, ARF, SARIF, HDF, CycloneDX, or Prowler OCSF file",
     )
     parser.add_argument(
         "--db",
@@ -691,7 +691,7 @@ def _add_changes_pending_arguments(pending: argparse.ArgumentParser) -> None:
         "artifacts",
         nargs="*",
         metavar="ARTIFACT",
-        help="CKLB, CKL, XCCDF, ARF, SARIF, HDF, or CycloneDX file",
+        help="CKLB, CKL, XCCDF, ARF, SARIF, HDF, CycloneDX, or Prowler OCSF file",
     )
     pending.add_argument(
         "--db",

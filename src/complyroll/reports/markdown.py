@@ -79,6 +79,35 @@ _RECORDED_CYCLE_NOTE = (
     "even when this report does not select the record, such as one detected after the report "
     "period."
 )
+#: The Prowler adapter's resource type. Pinned equal to the adapter's constant by a test, so
+#: reports/ imports no adapter (ADR 0016), as coverage.py's PACKAGE_RESOURCE_TYPE is.
+CLOUD_RESOURCE_TYPE = "cloud"
+#: A `cloud` id is producer text (ADR 0021), so every character that can open an inline construct
+#: (a link, emphasis, a code span, strikethrough, an entity, or HTML) is escaped as well as the
+#: table delimiter, in the affected-resources line, the coverage and change tables, and the
+#: evidence lists. There every `cloud` id takes this, whatever its source, so an operator
+#: inventory or change entry that already used type `cloud` prints its id escaped more than
+#: before, while its JSON is unchanged (Kyle's ruling of 2026-12-11). Prose that names an id, a
+#: recorded gap case's Description or a diagnostic message, takes only _cell's escape. No earlier
+#: golden holds a `cloud` id, so none moves; escaping prose and every other id is the queued
+#: Markdown-escaping item.
+_CLOUD_ID_ESCAPES = str.maketrans(
+    {
+        "\\": "\\\\",
+        "|": "\\|",
+        "<": "&lt;",
+        ">": "&gt;",
+        "&": "&amp;",
+        "`": "\\`",
+        "*": "\\*",
+        "_": "\\_",
+        "~": "\\~",
+        "[": "\\[",
+        "]": "\\]",
+        "\r": " ",
+        "\n": " ",
+    }
+)
 #: The Obligations subsection of a change-gap-aware run opens with this, for the same reason,
 #: and because a row whose window is still open has nothing to record (ADR 0018).
 _RECORDED_ROW_NOTE = (
@@ -403,7 +432,7 @@ def write_coverage(write: Callable[[str], None], metadata: ReportMetadata) -> No
     )
     write("|---|---|---|---|---|---|---|---|---|")
     for resource in coverage.resources:
-        label = _cell(coverage_label(resource.entry.ref))
+        label = _ref_label(resource.entry.ref)
         for clock in resource.clocks:
             write(
                 f"| {label} | {clock.rule_id} | {clock.force.value} | {clock.status.value} "
@@ -434,7 +463,7 @@ def write_coverage(write: Callable[[str], None], metadata: ReportMetadata) -> No
         write(rule)
         for window in coverage.windows:
             line = (
-                f"| {window.rule_id} | {_cell(window.context_key)} | {window.force.value} "
+                f"| {window.rule_id} | {_ref_label(window.key.subject)} | {window.force.value} "
                 f"| {window.anchor.value} | {iso(window.anchor_at)} | {iso(window.closed_at)} "
                 f"| {_optional_iso(window.resumed_at)} | {_coverage_evidence(window.evidence)} "
                 f"| {_coverage_ref(window.stand_in)} |"
@@ -494,7 +523,7 @@ def _coverage_resource_row(resource: ResourceCoverage) -> str:
         "| "
         + " | ".join(
             (
-                _cell(coverage_label(entry.ref)),
+                _ref_label(entry.ref),
                 "attested" if resource.attested else "machine",
                 aliases,
                 _drift_label(entry.drift_likely),
@@ -524,7 +553,7 @@ def _write_coverage_evidence(
     write(f"### {heading}")
     write("")
     lines = [
-        f"- **{_cell(coverage_label(resource.entry.ref))}:** "
+        f"- **{_ref_label(resource.entry.ref)}:** "
         + "; ".join(_coverage_evidence(item) for item in evidence)
         for resource, evidence in listed
         if evidence
@@ -548,7 +577,7 @@ def _coverage_evidence(evidence: CoverageEvidence | None) -> str:
 
 
 def _coverage_ref(ref: ResourceRef | None) -> str:
-    return "n/a" if ref is None else _cell(coverage_label(ref))
+    return "n/a" if ref is None else _ref_label(ref)
 
 
 def _drift_label(value: bool | str | None) -> str:
@@ -892,7 +921,8 @@ def _write_detail(
     write(f"- **Detected at:** {iso(item.detected_at)} (source: {_cell(item.detected_at_source)})")
     _write_observation_ids(write, item)
     resources = ", ".join(
-        f"{_cell(resource.resource_type)} {_cell(resource.resource_id)}"
+        f"{_cell(resource.resource_type)} "
+        f"{_resource_id(resource.resource_type, resource.resource_id)}"
         for resource in item.resources
     )
     write(f"- **Affected resources:** {resources or 'n/a'}")
@@ -1037,6 +1067,22 @@ def _write_observation_ids(write: Callable[[str], None], item: CompiledVulnerabi
 
 def _flag(value: bool) -> str:
     return "yes" if value else "no"
+
+
+def _resource_id(resource_type: str, resource_id: str) -> str:
+    """Escape one resource id, a `cloud` id with its inline punctuation inert."""
+
+    if resource_type == CLOUD_RESOURCE_TYPE:
+        return resource_id.translate(_CLOUD_ID_ESCAPES)
+    return _cell(resource_id)
+
+
+def _ref_label(ref: ResourceRef) -> str:
+    """Escape one resource label, `type:id`, as _resource_id escapes its id."""
+
+    if ref.resource_type != CLOUD_RESOURCE_TYPE:
+        return _cell(coverage_label(ref))
+    return f"{_cell(ref.resource_type)}:{_resource_id(ref.resource_type, ref.resource_id)}"
 
 
 def _cell(value: str) -> str:

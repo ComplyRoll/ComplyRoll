@@ -34,6 +34,7 @@ from test_cli import (
     HISTORICAL_REPORTING_ARGUMENTS,
     INGESTED_AT,
     LAPSED_REPORTING_ARGUMENTS,
+    OCSF_COVERAGE_ARGUMENTS,
     PERSISTED_ARTIFACTS,
     PLANNED_ARGUMENTS,
     RECURRENCE_ARGUMENTS,
@@ -84,6 +85,7 @@ GOLDEN_RUNS: dict[str, Sequence[str]] = {
     "vdt-coverage": COVERAGE_ARGUMENTS,
     "vdt-coverage-timed": timed_argv(),
     "vdt-cyclonedx-coverage": CYCLONEDX_COVERAGE_ARGUMENTS,
+    "vdt-ocsf-coverage": OCSF_COVERAGE_ARGUMENTS,
     "vdt-changes": CHANGES_ARGUMENTS,
     "vdt-changes-timed": timed_changes_argv(),
     "vdt-recurrence-warning": RECURRENCE_ARGUMENTS,
@@ -108,7 +110,14 @@ SYSTEM_RUNS: dict[str, Sequence[str]] = {
     "vdt-change-gaps": CHANGE_GAP_ARGUMENTS,
 }
 #: The report goldens compiled through the library, which no command-line run cuts.
-LIBRARY_GOLDENS = {"vdt-sarif", "vdt-hdf", "vdt-cyclonedx", "historical-cyclonedx"}
+LIBRARY_GOLDENS = {
+    "vdt-sarif",
+    "vdt-hdf",
+    "vdt-cyclonedx",
+    "historical-cyclonedx",
+    "vdt-ocsf",
+    "historical-ocsf",
+}
 #: The goldens cut from a store rather than from artifacts; each has its own reproduction.
 STORE_GOLDENS = {
     "vdt-changes-replay",

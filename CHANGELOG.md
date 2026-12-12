@@ -4,6 +4,55 @@ All notable project changes will be documented here.
 
 ## Unreleased
 
+### Added
+
+- Prowler OCSF adapter (ADR 0021). A file named `*.ocsf.json`, in any letter case, is read as
+  the Detection Finding array Prowler 4.5.0 or later writes for an AWS, Azure, or GCP run, under
+  parser `complyroll.ocsf.prowler` version 1, source type `ocsf`, and source tool `prowler`. It is
+  never sniffed, so a bare `.json` Prowler file stays a CKLB refusal. The records of one check on
+  one resource fold into one observation, on a new `cloud` resource whose id is
+  `acct:<provider>:<account>/<uid>`, the account escaped (`%` to `%25`, then `/` to `%2F`), or
+  `acct-name:<provider>:<account>/<region>/<type>/<name>`, the region and type escaped the same
+  way, with WARNING `resource_identity_fallback` when the uid is absent, blank, or non-text. The
+  region keeps same-named resources in two regions apart, at the cost that a resource whose region
+  is reported inconsistently across records or runs gets two ids.
+  The fold keeps the worst result, the strongest severity, and the earliest time among the
+  records with that result, so a result is never dated by a record with another one (with none
+  of them timed the observation has no clock), raises INFO `results_collapsed` per extra
+  record, and WARNING `folded_records_differ` when the records name different regions, resource
+  names, or resource types, compared after surrounding whitespace is stripped and before any
+  other cleaning or cut. A case is one check on one provider, context key `prowler|<provider>`.
+  `FAIL` is OPEN, `PASS` PASS, `MANUAL` NOT_REVIEWED, and any other `status_code` UNKNOWN
+  with WARNING `invalid_status_code`; a muted finding (`status_id` 3) keeps its disposition
+  with WARNING `results_suppressed`. Detection time is the integer `time`, read as seconds
+  below 10^11 and as milliseconds from there, and `time_dt` never sets it.
+  `severity_id` is evidence only. `unmapped`, `remediation`, and resource `data` are never read,
+  so Prowler's control mappings are not carried, and `--kev` matches nothing in a Prowler file.
+  Refused as formats, under every flag: a root that is not an array, a Prowler Compliance
+  Finding file, a first record that is not a Prowler Detection Finding, a provider other than
+  exactly `aws`, `azure`, or `gcp` (Kubernetes, IaC, image, and LLM among them), and a first
+  record with no integer `time`. Two new ERROR codes join `CONTENT_CODES`: `invalid_finding`
+  for a record that breaks the file's shape and `check_id_missing` for a record with no check
+  id; any ERROR withholds the whole file (ADR 0014 amendment 2026-12-10). The house ingest limits
+  are unchanged: the byte, depth, and node limits run before the format refusals, so a file over
+  500,000 JSON values fails to parse, recordable, whatever it holds, and the 50,000-record limit
+  runs after them, so a compliance file over that limit alone is still refused as a format. The
+  node limit caps a readable file at about 2,750 findings, the figure to plan by, at the 181 values
+  a record that one real Azure lab run averaged (a mean from one run), or at about 5,500 of the
+  fixtures' smaller shape, and the record
+  limit is a backstop. Coverage reads a Prowler observation under ADR 0015 Decision 7 unchanged
+  (amendment 2026-12-10). `stigroll` names and skips a Prowler file. In the affected-resources
+  line, the coverage and change tables, and the evidence lists, the Markdown twins escape every
+  character of a `cloud` id that could open a link, emphasis, a code span, an entity, or HTML;
+  other ids are escaped as before. A recorded gap case's Description and the diagnostic messages
+  name the id in prose, without that escape, which stays with the queued Markdown-escaping item.
+  GFM extended autolinks (a `www.` or `https://` run, or an email address) are not stopped by the
+  escape. The rule follows the type, whatever the source, so an operator inventory or change
+  entry that already used type `cloud` sees its ids escaped more in those places; its JSON is
+  unchanged. New goldens `vdt-ocsf`, `historical-ocsf`, and `vdt-ocsf-coverage`; every earlier
+  golden is byte-identical. The package description in `pyproject.toml` is shortened to one line
+  that names Prowler OCSF beside the other formats.
+
 ### Changed
 
 - The rules dataset now pins FedRAMP release `CR26.v33`, `FedRAMP/rules` commit `43e916b3`

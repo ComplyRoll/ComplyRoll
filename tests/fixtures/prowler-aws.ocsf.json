@@ -1,0 +1,514 @@
+[{
+    "message": "Log Group /app/orders.example.test has less than 365 days retention period (30 days).",
+    "metadata": {
+        "event_code": "cloudwatch_log_group_retention_policy_specific_days_enabled",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.54.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "Log Group /app/orders.example.test has less than 365 days retention period (30 days).",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {
+            "CIS-3.0": [
+                "3.4"
+            ]
+        },
+        "scan_id": "019afebe-2c99-75a1-81d2-e3f405162738",
+        "provider_uid": "111122223333",
+        "provider": "aws"
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "analytic": {
+            "name": "CloudWatch log group retention is set to at least the configured days",
+            "uid": "cloudwatch_log_group_retention_policy_specific_days_enabled",
+            "type_id": 1,
+            "type": "Rule",
+            "category": "logs"
+        },
+        "created_time": 1765210467,
+        "created_time_dt": "2025-12-08T09:14:27.481205",
+        "desc": "Synthetic: checks the retention period of each CloudWatch log group.",
+        "title": "CloudWatch log group retention is set to at least the configured days",
+        "types": [
+            "Data Retention"
+        ],
+        "uid": "prowler-aws-cloudwatch_log_group_retention_policy_specific_days_enabled-111122223333-us-east-1-/app/orders.example.test"
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "us-east-1",
+            "data": {
+                "details": "",
+                "metadata": {
+                    "name": "/app/orders.example.test",
+                    "retention_days": 30,
+                    "region": "us-east-1"
+                }
+            },
+            "group": {
+                "name": "logs"
+            },
+            "labels": [],
+            "name": "/app/orders.example.test",
+            "type": "AwsLogsLogGroup",
+            "uid": "arn:aws:logs:us-east-1:111122223333:log-group:/app/orders.example.test:*"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "",
+            "type": "AWS Account",
+            "type_id": 10,
+            "uid": "111122223333",
+            "labels": []
+        },
+        "org": {
+            "name": "",
+            "uid": ""
+        },
+        "provider": "aws",
+        "region": "us-east-1"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for cloudwatch_log_group_retention_policy_specific_days_enabled.",
+        "references": [
+            "https://docs.example.test/prowler/cloudwatch_log_group_retention_policy_specific_days_enabled"
+        ]
+    },
+    "risk_details": "Synthetic risk for cloudwatch_log_group_retention_policy_specific_days_enabled.",
+    "time": 1765210467,
+    "time_dt": "2025-12-08T09:14:27.481205",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "S3 Bucket logs.example.test has Server Side Encryption with AES256.",
+    "metadata": {
+        "event_code": "s3_bucket_default_encryption",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.54.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "PASS",
+    "status_detail": "S3 Bucket logs.example.test has Server Side Encryption with AES256.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {},
+        "scan_id": "019afebe-2c99-75a1-81d2-e3f405162738",
+        "provider_uid": "111122223333",
+        "provider": "aws"
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "analytic": {
+            "name": "S3 bucket has default server-side encryption enabled",
+            "uid": "s3_bucket_default_encryption",
+            "type_id": 1,
+            "type": "Rule",
+            "category": "s3"
+        },
+        "created_time": 1765210467,
+        "created_time_dt": "2025-12-08T09:14:27.481205",
+        "desc": "Synthetic: checks that each S3 bucket encrypts new objects by default.",
+        "title": "S3 bucket has default server-side encryption enabled",
+        "types": [
+            "Data Protection"
+        ],
+        "uid": "prowler-aws-s3_bucket_default_encryption-111122223333-us-east-1-logs.example.test"
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "us-east-1",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "s3"
+            },
+            "labels": [],
+            "name": "logs.example.test",
+            "type": "AwsS3Bucket",
+            "uid": "arn:aws:s3:::logs.example.test"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "",
+            "type": "AWS Account",
+            "type_id": 10,
+            "uid": "111122223333",
+            "labels": []
+        },
+        "org": {
+            "name": "",
+            "uid": ""
+        },
+        "provider": "aws",
+        "region": "us-east-1"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for s3_bucket_default_encryption.",
+        "references": [
+            "https://docs.example.test/prowler/s3_bucket_default_encryption"
+        ]
+    },
+    "risk_details": "Synthetic risk for s3_bucket_default_encryption.",
+    "time": 1765210467,
+    "time_dt": "2025-12-08T09:14:27.481205",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "Login to the AWS Console and review the account's contact information.",
+    "metadata": {
+        "event_code": "account_maintain_current_contact_details",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.54.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "MANUAL",
+    "status_detail": "Login to the AWS Console and review the account's contact information.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {},
+        "scan_id": "019afebe-2c99-75a1-81d2-e3f405162738",
+        "provider_uid": "111122223333",
+        "provider": "aws"
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "analytic": {
+            "name": "Maintain current contact details.",
+            "uid": "account_maintain_current_contact_details",
+            "type_id": 1,
+            "type": "Rule",
+            "category": "account"
+        },
+        "created_time": 1765210467,
+        "created_time_dt": "2025-12-08T09:14:27.481205",
+        "desc": "Synthetic: the account's contact details are reviewed by hand.",
+        "title": "Maintain current contact details.",
+        "types": [
+            "IAM"
+        ],
+        "uid": "prowler-aws-account_maintain_current_contact_details-111122223333-us-east-1-111122223333"
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "us-east-1",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "account"
+            },
+            "labels": [],
+            "name": "111122223333",
+            "type": "Other",
+            "uid": "arn:aws:iam::111122223333:root"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "",
+            "type": "AWS Account",
+            "type_id": 10,
+            "uid": "111122223333",
+            "labels": []
+        },
+        "org": {
+            "name": "",
+            "uid": ""
+        },
+        "provider": "aws",
+        "region": "us-east-1"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for account_maintain_current_contact_details.",
+        "references": [
+            "https://docs.example.test/prowler/account_maintain_current_contact_details"
+        ]
+    },
+    "risk_details": "Synthetic risk for account_maintain_current_contact_details.",
+    "time": 1765210467,
+    "time_dt": "2025-12-08T09:14:27.481205",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "MFA is not enabled for root account.",
+    "metadata": {
+        "event_code": "iam_root_mfa_enabled",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.54.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 5,
+    "severity": "Critical",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "MFA is not enabled for root account.",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {},
+        "scan_id": "019afebe-2c99-75a1-81d2-e3f405162738",
+        "provider_uid": "111122223333",
+        "provider": "aws"
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "analytic": {
+            "name": "Root account has MFA enabled",
+            "uid": "iam_root_mfa_enabled",
+            "type_id": 1,
+            "type": "Rule",
+            "category": "iam"
+        },
+        "created_time": 1765210467,
+        "created_time_dt": "2025-12-08T09:14:27.481205",
+        "desc": "Synthetic: checks that the root user signs in with MFA.",
+        "title": "Root account has MFA enabled",
+        "types": [
+            "IAM"
+        ],
+        "uid": "prowler-aws-iam_root_mfa_enabled-111122223333-us-east-1-111122223333"
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "us-east-1",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "iam"
+            },
+            "labels": [],
+            "name": "111122223333",
+            "type": "AwsIamUser",
+            "uid": "arn:aws:iam::111122223333:root"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "",
+            "type": "AWS Account",
+            "type_id": 10,
+            "uid": "111122223333",
+            "labels": []
+        },
+        "org": {
+            "name": "",
+            "uid": ""
+        },
+        "provider": "aws",
+        "region": "us-east-1"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for iam_root_mfa_enabled.",
+        "references": [
+            "https://docs.example.test/prowler/iam_root_mfa_enabled"
+        ]
+    },
+    "risk_details": "Synthetic risk for iam_root_mfa_enabled.",
+    "time": 1765210467,
+    "time_dt": "2025-12-08T09:14:27.481205",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "Block Public Access is not configured for the S3 Bucket assets.example.test.",
+    "metadata": {
+        "event_code": "s3_bucket_level_public_access_block",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.54.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 4,
+    "severity": "High",
+    "status": "Suppressed",
+    "status_code": "FAIL",
+    "status_detail": "Block Public Access is not configured for the S3 Bucket assets.example.test.",
+    "status_id": 3,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {},
+        "scan_id": "019afebe-2c99-75a1-81d2-e3f405162738",
+        "provider_uid": "111122223333",
+        "provider": "aws"
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "analytic": {
+            "name": "S3 bucket has Block Public Access enabled",
+            "uid": "s3_bucket_level_public_access_block",
+            "type_id": 1,
+            "type": "Rule",
+            "category": "s3"
+        },
+        "created_time": 1765210467,
+        "created_time_dt": "2025-12-08T09:14:27.481205",
+        "desc": "Synthetic: checks each bucket's Block Public Access settings.",
+        "title": "S3 bucket has Block Public Access enabled",
+        "types": [
+            "Effects/Data Exposure"
+        ],
+        "uid": "prowler-aws-s3_bucket_level_public_access_block-111122223333-us-west-2-assets.example.test"
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "us-west-2",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "s3"
+            },
+            "labels": [],
+            "name": "assets.example.test",
+            "type": "AwsS3Bucket",
+            "uid": "arn:aws:s3:::assets.example.test"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "",
+            "type": "AWS Account",
+            "type_id": 10,
+            "uid": "111122223333",
+            "labels": []
+        },
+        "org": {
+            "name": "",
+            "uid": ""
+        },
+        "provider": "aws",
+        "region": "us-west-2"
+    },
+    "remediation": {
+        "desc": "Synthetic remediation for s3_bucket_level_public_access_block.",
+        "references": [
+            "https://docs.example.test/prowler/s3_bucket_level_public_access_block"
+        ]
+    },
+    "risk_details": "Synthetic risk for s3_bucket_level_public_access_block.",
+    "time": 1765210467,
+    "time_dt": "2025-12-08T09:14:27.481205",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+}]

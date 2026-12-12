@@ -88,3 +88,9 @@ read a record's amendments before relying on it.
   open one, with no store change. Its section of 2026-11-28 records each lapsed cycle as the
   fourth response gap kind: `cases response-gaps --reporting FILE` records it in a schema 9 store,
   one case per cycle, and a report from that store given a log says which windows are recorded.
+- [ADR 0021: Prowler OCSF adapter](0021-prowler-ocsf-adapter.md): Prowler's Detection Finding file
+  from an AWS, Azure, or GCP run is read by its `.ocsf.json` name and every other producer and
+  provider is refused; a finding sits on a `cloud` resource keyed
+  `acct:<provider>:<account>/<uid>`, a case is one check per provider, the clock is the integer
+  `time` with its unit read from its size, a muted FAIL stays open, and one bad record withholds
+  the whole file.
